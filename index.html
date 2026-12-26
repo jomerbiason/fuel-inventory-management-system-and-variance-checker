@@ -5,7 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Fuel Inventory Management System with Ph-SRP financial auditing and UST order forecasting for Philippine fuel stations.">
     <meta name="theme-color" content="#1e40af">
-    <title>Fuel IMS & Variance Checker</title>
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9B%BD%3C/text%3E%3C/svg%3E">
+    <script>
+        // Apply the saved (or system) theme before first paint so dark-mode users don't see a white flash.
+        (function () {
+            var theme = 'light';
+            try {
+                var saved = localStorage.getItem('phFuelTheme');
+                if (saved === 'light' || saved === 'dark') theme = saved;
+                else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) theme = 'dark';
+            } catch (e) {}
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <title>FIMS | Fuel Inventory Management System</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
     <style>
         :root {
@@ -20,6 +34,7 @@
             --text-secondary: #475569;
             --border: #cbd5e1;
             --input-bg: #f8fafc;
+            --track: #e2e8f0;
 
             /* Product Specific Identity Mappings */
             --color-diesel: #eab308;
@@ -39,6 +54,7 @@
             --text-secondary: #94a3b8;
             --border: #334155;
             --input-bg: #0f172a;
+            --track: #334155;
         }
         * {
             box-sizing: border-box;
@@ -122,7 +138,7 @@
         .tank-title { font-weight: 700; font-size: 1.1rem; }
         .tank-price { font-size: 0.95rem; font-weight: 700; background: var(--input-bg); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); }
         .progress-container {
-            background: #e2e8f0;
+            background: var(--track);
             border-radius: 10px;
             height: 20px;
             margin: 0.65rem 0;
@@ -364,11 +380,73 @@
         .station-dir-link { font-size: 0.75rem; color: var(--primary); text-decoration: none; white-space: nowrap; }
         .station-dir-link:hover { text-decoration: underline; }
         .locator-status { font-size: 0.85rem; color: var(--text-secondary); padding: 0.5rem 0; }
+        .station-map-btn { width: auto; background: none; color: var(--primary); padding: 0; font-size: 0.75rem; font-weight: 600; display: block; margin-left: auto; }
+        .station-map-btn:hover { background: none; text-decoration: underline; }
+        .brand-check:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+        /* Non-blocking notifications (replaces alert()) */
+        .toast {
+            position: fixed; left: 50%; bottom: 1.25rem; z-index: 1000;
+            transform: translateX(-50%) translateY(150%); opacity: 0; pointer-events: none;
+            max-width: min(92vw, 560px); padding: 0.7rem 1rem; border-radius: 8px;
+            font-size: 0.85rem; font-weight: 600; line-height: 1.35;
+            background: var(--text); color: var(--background);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+            transition: transform 0.25s ease, opacity 0.25s ease;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+        .toast.error { background: var(--danger); color: #fff; }
+        .toast.success { background: var(--success); color: #fff; }
         .sr-only {
             position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
             overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
         }
     </style>
+<style>
+:root{--primary:#1d4ed8;--navy:#0b1f4d;--gold:#f5a623;--background:#f3f6fb;--border:#e2e8f0}
+[data-theme="dark"]{--primary:#60a5fa;--navy:#08142f;--background:#0b1224;--border:#2b3952}
+body{padding:0}.container{max-width:none;display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+.container>header{display:none}
+#locatorMap{isolation:isolate}
+.side{background:var(--navy);color:#fff;padding:1.25rem .75rem;position:sticky;top:0;height:100vh}
+.brand{font-size:1.6rem;font-weight:800;letter-spacing:.08em;padding:0 .6rem}.brand small{display:block;font-size:.7rem;color:var(--gold);letter-spacing:0;font-weight:600}
+.side nav{display:flex;flex-direction:column;gap:.25rem;margin-top:1.5rem}
+.side nav button{text-align:left;background:none;color:#cbd5e1;border-left:3px solid transparent;font-size:.88rem}
+.side nav button:hover,.side nav button[aria-current="page"]{background:rgba(255,255,255,.1);color:#fff}
+.side nav button[aria-current="page"]{border-left-color:var(--gold)}
+.main{padding:1.25rem;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem}.top h1{font-size:1.35rem}
+.view[hidden]{display:none}.view>.card,.view>.price-panel{margin-bottom:1rem}
+.card,.tank-card,.price-panel{border-radius:14px;box-shadow:0 4px 16px rgba(15,35,80,.07)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-bottom:1rem}
+.kpi{color:#fff;border-radius:14px;padding:1rem}.kpi b{display:block;font-size:1.6rem;font-variant-numeric:tabular-nums}.kpi span{font-size:.8rem}
+.two{display:grid;grid-template-columns:2fr 1fr;gap:1rem}
+.bars{display:flex;gap:.6rem;height:180px;align-items:flex-end}.bars div{flex:1;text-align:center;font-size:.7rem;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.bars i{background:linear-gradient(#f5a623,#d97706);border-radius:6px 6px 0 0;display:block}
+.donut{width:150px;height:150px;border-radius:50%;margin:0 auto .75rem;-webkit-mask:radial-gradient(circle,transparent 52px,#000 53px);mask:radial-gradient(circle,transparent 52px,#000 53px)}
+.row{display:flex;justify-content:space-between;font-size:.82rem;padding:.2rem 0}
+#v-variance .card{max-width:640px}
+@media(max-width:860px){.container{display:block}.side{height:auto;z-index:20;padding:.6rem}.side nav{flex-direction:row;overflow-x:auto;margin-top:.5rem}.side nav button{white-space:nowrap;width:auto}.two{grid-template-columns:1fr}}
+</style>
+<style>
+:root,[data-theme="dark"]{--color-diesel:#facc15;--color-91ron:#15803d;--color-95ron:#dc2626;--color-97ron:#1d4ed8}
+.price-input-group label{color:var(--text)!important}
+.price-input-group label[for^="cfg"]::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+label[for="cfgDiesel"]::before{background:var(--color-diesel)}label[for="cfg91"]::before{background:var(--color-91ron)}label[for="cfg95"]::before{background:var(--color-95ron)}label[for="cfg97"]::before{background:var(--color-97ron)}
+button[type="submit"],#locateBtn{background:#1d4ed8;color:#fff}button[type="submit"]:hover,#locateBtn:hover{background:#1e3a8a}
+.btn-sec{background:transparent;color:var(--text);border:1px solid var(--border)}.btn-sec:hover{background:var(--input-bg)}
+.btn-sec.btn-danger{color:var(--danger);border-color:var(--danger);background:transparent}.btn-sec.btn-danger:hover{background:#b91c1c;color:#fff}
+:root:not([data-theme="dark"]){--success:#15803d;--warning:#c2410c}
+</style>
+<style>.progress-bar[style*="color-diesel"]{color:#0f172a;text-shadow:none}</style>
+<style>
+:root{--field-border:#64748b;--field-bg:#fff}[data-theme="dark"]{--field-border:#7c8aa5;--field-bg:#0f172a}
+input:not([type=checkbox]),select,textarea{border:1.5px solid var(--field-border)!important;background-color:var(--field-bg)!important;color:var(--text)}
+input:not([type=checkbox]):hover,select:hover,textarea:hover{border-color:#1d4ed8!important}
+input:focus,select:focus,textarea:focus{border-color:#1d4ed8!important;box-shadow:0 0 0 3px rgba(29,78,216,.25)}
+input:disabled{border-style:dashed!important;background-color:var(--background)!important;cursor:not-allowed}
+input::placeholder,textarea::placeholder{color:var(--text-secondary)}
+.form-group label{color:var(--text)}
+</style>
 </head>
 <body>
     <div class="container">
@@ -380,47 +458,47 @@
                     <span class="sr-only">Toggle light/dark theme</span>
                 </button>
             </div>
-            <p style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.15rem;">Ph-SRP Financial Auditing &amp; Industry-Standard UST Order Forecasting.</p>
+            <p style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.15rem;">Ph-SRP Financial Auditing &amp; Tank reorder alerts.</p>
             <details class="workflow-details" style="margin-top: 0.5rem;">
-                <summary>📊 System Framework Definitions (Ph-SRP Auditing &amp; UST Forecasting)</summary>
+                <summary>How SRP auditing and tank reorder alerts work</summary>
                 <div style="margin-top: 0.5rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem;">
                     <div>
-                        <p><strong>Philippine SRP Financial Auditing Framework</strong></p>
+                        <p><strong>SRP-based variance auditing</strong></p>
                         <p style="margin-top: 0.25rem;">Retail stations across the Philippines operate under a dynamic Suggested Retail Price (SRP) matrix controlled by local market adjustments. Because inventory is purchased in advance but sold at volatile pump rates, this framework performs real-time financial audits on "wet stock" losses.</p>
-                        <p style="margin-top: 0.25rem;">Every liter of variance caused by thermal contraction, tank sludging, or high-pressure nozzle delivery error is calculated against the currently active board rate to safeguard station net revenue margins from processing leaks.</p>
+                        <p style="margin-top: 0.25rem;">Every liter of variance caused by thermal contraction, tank sludge, or nozzle calibration error is valued at the SRP recorded for that entry, so losses are visible in pesos.</p>
                     </div>
                     <div>
-                        <p><strong>Industry-Standard UST Order Forecasting</strong></p>
+                        <p><strong>Tank reorder alerts</strong></p>
                         <p style="margin-top: 0.25rem;">Underground Storage Tanks (UST) require proactive order cycles due to supply terminal travel times. This dashboard implements an automated safety threshold set at <strong>30% remaining volume</strong>.</p>
-                        <p style="margin-top: 0.25rem;">When real-time dip records drop to or below this safety boundary, the system shifts out of "Stock Secure" mode to trigger a <strong>Priority Order Alert</strong>. This protects the station from "running dry"—an issue that stalls operations, clogs lines with tank debris, and causes immediate revenue loss.</p>
+                        <p style="margin-top: 0.25rem;">When the recorded dip reading drop to or below this safety boundary, the system shifts out of "Stock Secure" mode to trigger a <strong>Priority Order Alert</strong>. This protects the station from "running dry"—an issue that stalls operations, clogs lines with tank debris, and causes immediate revenue loss.</p>
                     </div>
                 </div>
             </details>
         </header>
         <div class="price-panel">
-            <div class="price-panel-title">⛽ Live SRP Board Price Configuration (Tuesday Adjustments)</div>
+            <div class="price-panel-title">SRP price board (Tuesday adjustments)</div>
             <form id="priceConfigForm" class="price-grid-inputs">
                 <div class="price-input-group">
                     <label for="cfgDiesel" style="color: var(--color-diesel); font-weight: bold;">Diesel Price</label>
-                    <div class="price-input-wrapper"><span aria-hidden="true">₱</span><input type="number" id="cfgDiesel" step="0.01" min="0" required aria-label="Diesel price per liter in pesos"></div>
+                    <div class="price-input-wrapper"><span aria-hidden="true">₱</span><input type="number" id="cfgDiesel" step="0.01" min="0.01" required aria-label="Diesel price per liter in pesos"></div>
                 </div>
                 <div class="price-input-group">
                     <label for="cfg91" style="color: var(--color-91ron); font-weight: bold;">91 RON Price</label>
-                    <div class="price-input-wrapper"><span aria-hidden="true">₱</span><input type="number" id="cfg91" step="0.01" min="0" required aria-label="91 RON price per liter in pesos"></div>
+                    <div class="price-input-wrapper"><span aria-hidden="true">₱</span><input type="number" id="cfg91" step="0.01" min="0.01" required aria-label="91 RON price per liter in pesos"></div>
                 </div>
                 <div class="price-input-group">
                     <label for="cfg95" style="color: var(--color-95ron); font-weight: bold;">95 RON Price</label>
-                    <div class="price-input-wrapper"><span aria-hidden="true">₱</span><input type="number" id="cfg95" step="0.01" min="0" required aria-label="95 RON price per liter in pesos"></div>
+                    <div class="price-input-wrapper"><span aria-hidden="true">₱</span><input type="number" id="cfg95" step="0.01" min="0.01" required aria-label="95 RON price per liter in pesos"></div>
                 </div>
                 <div class="price-input-group">
                     <label for="cfg97" style="color: var(--color-97ron); font-weight: bold;">97 RON Price</label>
-                    <div class="price-input-wrapper"><span aria-hidden="true">₱</span><input type="number" id="cfg97" step="0.01" min="0" required aria-label="97 RON price per liter in pesos"></div>
+                    <div class="price-input-wrapper"><span aria-hidden="true">₱</span><input type="number" id="cfg97" step="0.01" min="0.01" required aria-label="97 RON price per liter in pesos"></div>
                 </div>
-                <button type="submit" class="btn-update-prices">Save Price Matrix</button>
+                <button type="submit" class="btn-update-prices">Save prices</button>
             </form>
 
             <div style="margin-top: 1rem;">
-                <div class="price-panel-title">📡 Market Reference Comparator</div>
+                <div class="price-panel-title">Market price reference</div>
                 <div class="ref-controls">
                     <div class="form-group">
                         <label for="refBrand">Compare Against Brand</label>
@@ -431,7 +509,7 @@
                             <option value="SeaOil">SeaOil</option>
                         </select>
                     </div>
-                    <button type="button" id="applyRefBtn" class="btn-update-prices btn-sec" style="width:auto;">⬇️ Apply to My Price Matrix</button>
+                    <button type="button" id="applyRefBtn" class="btn-update-prices btn-sec" style="width:auto;">Copy to my price board</button>
                 </div>
                 <table class="ref-table">
                     <thead>
@@ -440,98 +518,103 @@
                     <tbody id="refTableBody"></tbody>
                 </table>
                 <div class="ref-note">
-                    ⚠️ <strong>Not a live feed.</strong> There is no free public real-time API for Philippine pump prices, so these figures are a manually-sourced reference snapshot (see date/source below), not an auto-sync. Prices move weekly (usually Tuesdays) and vary ₱1–3 by location. Always cross-check against the <a href="https://doe.gov.ph/oil-monitor" target="_blank" rel="noopener">DOE's official Oil Monitor advisory</a> before applying to your own board, and update this snapshot manually — or ask the developer to refresh it — when it goes stale.
+                    ⚠️ <strong>Not a live feed.</strong> There is no free public real-time API for Philippine pump prices, so these figures are a manually-sourced reference snapshot (see date/source below), not an auto-sync. Prices move weekly (usually Tuesdays) and vary ₱1–3 by location. Always cross-check against the <a href="https://doe.gov.ph/oil-monitor" target="_blank" rel="noopener">DOE's official Oil Monitor advisory</a> before applying to your own board, and update this snapshot manually — or ask your developer to refresh it — when it goes stale.
                     <div id="refSourceNote" style="margin-top: 0.35rem; font-style: italic;"></div>
                 </div>
             </div>
 
             <details class="workflow-details">
-                <summary>💡 Why "Tuesday Adjustments"? View Local Ph Operational Context</summary>
+                <summary>Why prices change on Tuesdays</summary>
                 <div style="margin-top: 0.5rem;">
-                    <p><strong>1. The Monday Night "Routine"</strong></p>
+                    <p><strong>1. The Monday announcements</strong></p>
                     <p style="margin-bottom: 0.5rem; margin-top: 0.15rem;">In the Philippines, oil companies (Shell, Petron, Caltex, CleanFuel, etc.) announce fuel price movements every Monday afternoon. These structured price hikes or cuts officially take effect across fuel stations nationwide the next day, Tuesday morning at exactly 6:00 AM.</p>
 
                     <p><strong>2. How This App Fits into the Real-World Workflow</strong></p>
                     <p style="margin-top: 0.15rem;">The "(Tuesday Adjustments)" label mirrors standard field operations:</p>
                     <ul>
                         <li><strong>Monday Night / Tuesday Pre-dawn:</strong> The manager references current energy announcements and opens this Price Configuration panel.</li>
-                        <li><strong>The Action:</strong> Input the incoming market board updates and click "Save Price Matrix".</li>
+                        <li><strong>The Action:</strong> Input the incoming market board updates and click "Save prices".</li>
                         <li><strong>The Result:</strong> When the Tuesday morning shifts clock in, inventory asset calculations, book reconciliations, and financial variances immediately track accurately against true running pump rates.</li>
                     </ul>
                 </div>
             </details>
         </div>
         <h2 style="font-size: 1.1rem; margin-bottom: 0.5rem; color: var(--primary);">Real-Time Tank Asset &amp; Order Forecasting Monitor</h2>
-        <div class="ims-section" id="imsMonitorRow" aria-live="polite"></div>
+        <div class="ims-section" id="imsMonitorRow" role="region" aria-label="Tank levels and order forecast"></div>
         <div class="main-grid">
             <div class="card">
-                <h2>Shift Reconciliation Input</h2>
+                <h2>Shift reconciliation</h2>
                 <form id="trackerForm" novalidate>
                     <div class="form-group">
                         <label for="logDate">Operations Date</label>
                         <input type="date" id="logDate" required>
                     </div>
                     <div class="form-group">
-                        <label for="fuelType">Fuel Product Line</label>
+                        <label for="fuelType">Fuel product</label>
                         <select id="fuelType" required></select>
                         <div id="formProductBadge" class="product-indicator-badge"></div>
                     </div>
+                    <div class="form-group"><label for="shift">Shift</label><select id="shift"><option>Whole day</option><option>Morning</option><option>Afternoon</option><option>Night</option></select></div>
+<div class="form-group"><label for="attendant">Recorded by (optional)</label><input type="text" id="attendant" maxlength="40"></div>
+<div class="form-group"><label for="srp">SRP used for this date (₱/L)</label><input type="number" id="srp" step="0.01" min="0.01" required oninput="this.dataset.edited=1"></div>
                     <div class="form-group">
-                        <label id="lblStartInv" for="startInv" class="live-price-label">Opening Balance Stock (Liters)</label>
-                        <input type="number" id="startInv" step="0.01" min="0" value="0.00" required onfocus="if(this.value=='0.00')this.value=''">
+                        <label id="lblStartInv" for="startInv" class="live-price-label">Opening stock (liters)</label>
+                        <input type="text" id="startInv" value="0.00" required inputmode="decimal">
                     </div>
                     <div class="form-group">
-                        <label for="deliveries">Inbound Replenishment / Deliveries (Liters)</label>
-                        <input type="number" id="deliveries" step="0.01" min="0" value="0.00" required onfocus="if(this.value=='0.00')this.value=''">
+                        <label for="deliveries">Deliveries received (liters)</label>
+                        <input type="text" id="deliveries" value="0.00" required inputmode="decimal">
                     </div>
                     <div class="form-group">
-                        <label for="sales">Registered Pump Sales Volume (Liters)</label>
-                        <input type="number" id="sales" step="0.01" min="0" value="0.00" required onfocus="if(this.value=='0.00')this.value=''">
+                        <label for="sales">Pump sales (liters)</label>
+                        <input type="text" id="sales" value="0.00" required inputmode="decimal">
                     </div>
-                    <div class="form-group">
-                        <label for="physicalDip">Physical Dipstick Verification Reading (Liters)</label>
-                        <input type="number" id="physicalDip" step="0.01" min="0" value="0.00" required onfocus="if(this.value=='0.00')this.value=''">
+                    <div class="form-group"><label for="depth">Dipstick depth (cm)</label><input type="number" id="depth" step="0.1" min="0"><small class="hint" id="depthMsg"></small></div>
+<div class="form-group"><label for="water">Water level on the paste (cm)</label><input type="number" id="water" step="0.1" min="0"><small class="hint">Enter 0 if the water-finding paste did not change color.</small></div>
+<div class="form-group">
+                        <label for="physicalDip">Dipstick reading (liters)</label>
+                        <input type="text" id="physicalDip" inputmode="decimal" placeholder="Enter measured liters" required>
                         <div class="field-error" id="formError" role="alert"></div>
                     </div>
-                    <button type="submit">Execute Financial Audit Entry</button>
+                    <button type="submit">Check variance and save</button>
                 </form>
                 <details class="workflow-details">
-                    <summary>💡 How Shift Reconciliation Input Works</summary>
+                    <summary>How shift reconciliation works</summary>
                     <div style="margin-top: 0.5rem;">
                         <p><strong>1. The Daily Closing Audit Routine</strong></p>
                         <p style="margin-bottom: 0.5rem; margin-top: 0.15rem;">At the end of an operational shift or business day, station managers process a reconciliation workflow to cross-examine computer sales with the actual wet stock resting inside the Underground Storage Tanks (UST).</p>
 
                         <p><strong>2. How This App Fits into the Real-World Workflow</strong></p>
-                        <p style="margin-top: 0.15rem;">The Reconciliation Input handles field metrics step-by-step:</p>
+                        <p style="margin-top: 0.15rem;">Fill in the fields in this order:</p>
                         <ul>
                             <li><strong>Opening Balance Stock:</strong> Automatically fetches the current stock data from your dashboard database as your baseline running volume (editable if a manual correction is needed).</li>
                             <li><strong>Inbound Replenishment:</strong> Input bulk fuel drops received from fuel lorries.</li>
                             <li><strong>Registered Pump Sales:</strong> Input the cumulative volumes drawn from totalizer logs.</li>
                             <li><strong>Physical Dipstick Reading:</strong> Manual measurement verification value.</li>
-                            <li><strong>The Audit Engine Result:</strong> Balanced sheet vs wet logs. Variance above 0.5% trips a critical flag indicator.</li>
+                            <li><strong>The Audit Engine Result:</strong> Compares the dipstick reading with the expected stock. A difference above 0.5% of liters sold is flagged Critical.</li>
                         </ul>
                     </div>
                 </details>
                 <div class="result-box" id="resultBox" style="display: none;" aria-live="polite">
-                    <div class="result-row"><span>Book Inventory Asset:</span><span id="resBook" class="dynamic-product-text">0.00 L</span></div>
-                    <div class="result-row"><span>Physical Reconciliation Discrepancy:</span><span id="resVar" class="dynamic-product-text">0.00 L</span></div>
-                    <div class="result-row total"><span>Variance Monetary Evaluation:</span><span id="resCash" class="dynamic-product-text">₱0.00</span></div>
-                    <div class="result-row" style="margin-top: 0.5rem;"><span>System Flag State:</span><span id="resStatus"></span></div>
+                    <div class="result-row"><span>Expected book stock:</span><span id="resBook" class="dynamic-product-text">0.00 L</span></div>
+                    <div class="result-row"><span>Variance (liters):</span><span id="resVar" class="dynamic-product-text">0.00 L</span></div>
+                    <div class="result-row total"><span>Variance value:</span><span id="resCash" class="dynamic-product-text">₱0.00</span></div>
+                    <div class="result-row" style="margin-top: 0.5rem;"><span>Result:</span><span id="resStatus"></span></div>
                 </div>
             </div>
             <div class="card">
-                <h2>Station Audit Ledgers &amp; Reconciliations</h2>
+                <h2>Audit ledger</h2>
                 <div class="summary-strip" id="summaryStrip"></div>
                 <div class="table-container">
                     <table id="auditTable">
                         <thead>
                             <tr>
                                 <th>Date</th>
-                                <th>Product Line</th>
-                                <th>Throughput Vol</th>
-                                <th>Variance Vol</th>
-                                <th>Estimated Value Discrepancy</th>
-                                <th>Audit Status</th>
+                                <th>Product</th>
+                                <th>Sales (L)</th>
+                                <th>Variance (L)</th>
+                                <th>Variance value</th>
+                                <th>Status</th>
                                 <th><span class="sr-only">Actions</span></th>
                             </tr>
                         </thead>
@@ -539,13 +622,13 @@
                     </table>
                 </div>
                 <div class="actions">
-                    <button id="exportCSV" class="btn-sec">💾 Export Audit Sheet (.CSV)</button>
-                    <button id="clearData" class="btn-sec btn-danger">Wipe Data Cache</button>
+                    <button id="exportCSV" class="btn-sec">Export CSV</button>
+                    <button id="clearData" class="btn-sec btn-danger">Delete all data</button>
                 </div>
             </div>
         </div>
         <div class="card" style="margin-top: 1.5rem;">
-            <h2>🧭 Nearest Fuel Station Locator</h2>
+            <h2>Nearest fuel stations</h2>
             <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.75rem;">Uses your device's location plus live OpenStreetMap data (no API key required) to find real fuel stations nearby.</p>
             <div class="locator-controls">
                 <div class="brand-filter-group" id="brandFilterGroup" role="group" aria-label="Filter by fuel brand">
@@ -553,6 +636,9 @@
                     <label class="brand-check"><input type="checkbox" value="Shell" checked> Shell</label>
                     <label class="brand-check"><input type="checkbox" value="Caltex" checked> Caltex</label>
                     <label class="brand-check"><input type="checkbox" value="SeaOil" checked> SeaOil</label>
+                    <label class="brand-check"><input type="checkbox" value="Phoenix"> Phoenix</label>
+                    <label class="brand-check"><input type="checkbox" value="Unioil"> Unioil</label>
+                    <label class="brand-check"><input type="checkbox" value="Flying V"> Flying V</label>
                     <label class="brand-check"><input type="checkbox" value="__ALL__"> All / Other Brands</label>
                 </div>
                 <div class="form-group" style="max-width: 140px;">
@@ -575,6 +661,7 @@
             Fuel IMS &amp; Variance Checker — runs entirely client-side; data is stored in this browser's local storage only. Station search uses OpenStreetMap contributors' data via the Overpass API.
         </footer>
     </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
     <script>
         const DEFAULT_FUEL_DB = {
@@ -609,35 +696,102 @@
             "Petron": /petron/i,
             "Shell": /shell/i,
             "Caltex": /caltex/i,
-            "SeaOil": /sea\s*-?\s*oil/i
+            "SeaOil": /sea\s*-?\s*oil/i,
+            "Phoenix": /phoenix/i,
+            "Unioil": /unioil/i,
+            "Flying V": /flying\s*-?\s*v\b/i
         };
 
-        // Safe localStorage helpers so a corrupted/missing cache never crashes the app
+        // ---- Safe localStorage helpers: a corrupted, partial, blocked or full cache never crashes the app ----
+        const PRODUCT_KEYS = Object.keys(DEFAULT_FUEL_DB);
+        function cloneDefaults() { return JSON.parse(JSON.stringify(DEFAULT_FUEL_DB)); }
+        function parseQty(v) { v = String(v).trim(); return /^((\d{1,3}(,\d{3})+|\d+)(\.\d*)?|\.\d+)$/.test(v) ? Number(v.replace(/,/g, '')) : NaN; }
+        function round2(v) { return Math.round(v * 100) / 100; }
+        function localDateISO(d = new Date()) {
+            // toISOString() is UTC; in the Philippines (UTC+8) it returns *yesterday* between 12:00 AM and 8:00 AM,
+            // exactly when the Tuesday 6:00 AM price changes are entered. Build the date from local parts instead.
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${d.getFullYear()}-${m}-${day}`;
+        }
+
+        function storageGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+        function storageSet(key, value) {
+            try { localStorage.setItem(key, value); return true; }
+            catch (e) { console.warn('localStorage write failed:', e); return false; }
+        }
+        let storageWarned = false;
+        function warnStorageFailure() {
+            if (storageWarned) return;
+            storageWarned = true;
+            showToast('Browser storage is blocked or full — your changes will not survive closing this tab. Export the CSV to keep a copy.', 'error', 9000);
+        }
+
+        // Rebuild the DB from defaults + whatever valid values were stored, so a half-corrupted cache can't leave
+        // a product missing or a price/capacity as NaN (which would otherwise crash rendering).
+        function sanitizeDB(parsed) {
+            const db = cloneDefaults();
+            if (!parsed || typeof parsed !== 'object') return { db, repaired: true };
+            let repaired = false;
+            PRODUCT_KEYS.forEach(key => {
+                const src = parsed[key];
+                if (!src || typeof src !== 'object') { repaired = true; return; }
+                const price = Number(src.price), capacity = Number(src.capacity), stock = Number(src.currentStock);
+                if (Number.isFinite(price) && price > 0) db[key].price = price; else repaired = true;
+                if (Number.isFinite(capacity) && capacity > 0) db[key].capacity = capacity; else repaired = true;
+                if (Number.isFinite(stock) && stock >= 0) db[key].currentStock = Math.min(stock, db[key].capacity); else repaired = true;
+                if (Number.isFinite(src.base)) db[key].base = src.base;
+            });
+            return { db, repaired };
+        }
         function loadDB() {
-            try {
-                const raw = localStorage.getItem('phFuelDB');
-                if (!raw) throw new Error('no db');
-                const parsed = JSON.parse(raw);
-                if (!parsed || typeof parsed !== 'object') throw new Error('bad db');
-                return parsed;
-            } catch (e) {
-                localStorage.setItem('phFuelDB', JSON.stringify(DEFAULT_FUEL_DB));
-                return JSON.parse(JSON.stringify(DEFAULT_FUEL_DB));
-            }
+            const raw = storageGet('phFuelDB');
+            let parsed = null;
+            if (raw) { try { parsed = JSON.parse(raw); } catch (e) { parsed = null; } }
+            const { db, repaired } = sanitizeDB(parsed);
+            if (!raw || repaired) storageSet('phFuelDB', JSON.stringify(db));
+            return db;
         }
-        function saveDB(db) { localStorage.setItem('phFuelDB', JSON.stringify(db)); }
+        function saveDB(db) { if (!storageSet('phFuelDB', JSON.stringify(db))) warnStorageFailure(); }
         function loadLogs() {
+            const raw = storageGet('fuelTrackerLogs');
+            if (!raw) return [];
+            const keep = () => { storageSet('fuelTrackerLogs_backup_' + raw.length, raw); showToast('Some ledger data is damaged. A copy of the original was kept in this browser.', 'error', 9000); };
             try {
-                const raw = localStorage.getItem('fuelTrackerLogs');
-                const parsed = raw ? JSON.parse(raw) : [];
-                return Array.isArray(parsed) ? parsed : [];
-            } catch (e) { return []; }
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) { keep(); return []; }
+                const good = parsed.filter(l => l && typeof l === 'object'
+                    && typeof l.id === 'string' && typeof l.date === 'string' && typeof l.product === 'string'
+                    && Number.isFinite(l.sales) && Number.isFinite(l.varianceVol) && Number.isFinite(l.variancePHP));
+                if (good.length !== parsed.length) keep();
+                return good;
+            } catch (e) { keep(); return []; }
         }
-        function saveLogs(logs) { localStorage.setItem('fuelTrackerLogs', JSON.stringify(logs)); }
+        function saveLogs(logs) { if (!storageSet('fuelTrackerLogs', JSON.stringify(logs))) { warnStorageFailure(); return false; } return true; }
+        // Stock follows the latest operations date, not the last entry typed
+        function ensureBase(db, logs, k) {
+            if (Number.isFinite(db[k].base)) return;
+            const first = logs.filter(l => l.product === k).pop();
+            db[k].base = first && Number.isFinite(first.prevStock) ? first.prevStock : db[k].currentStock;
+        }
+        function applyStock(db, logs, k) {
+            const last = logs.filter(l => l.product === k).reduce((a, l) => !a || l.date > a.date ? l : a, null);
+            const v = last ? last.physicalDip : db[k].base;
+            if (Number.isFinite(v)) db[k].currentStock = Math.min(v, db[k].capacity);
+        }
+
+        let toastTimer = null;
+        function showToast(message, type = 'info', ms = 6000) {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.textContent = message;
+            el.className = `toast show ${type}`;
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+        }
 
         document.addEventListener('DOMContentLoaded', () => {
-            document.getElementById('logDate').value = new Date().toISOString().split('T')[0];
-            document.getElementById('logDate').max = new Date().toISOString().split('T')[0];
+            refreshLogDateBounds(true);
 
             loadDB(); // ensures a valid db exists in storage
 
@@ -652,86 +806,120 @@
             document.getElementById('refBrand').addEventListener('change', renderRefTable);
             document.getElementById('applyRefBtn').addEventListener('click', applyReferenceToForm);
             document.getElementById('locateBtn').addEventListener('click', runStationLocator);
+            document.getElementById('brandFilterGroup').addEventListener('change', syncBrandFilters);
+            syncBrandFilters();
+            document.getElementById('stationList').addEventListener('click', (e) => {
+                const btn = e.target.closest('.station-map-btn');
+                if (btn) focusStationOnMap(Number(btn.dataset.index));
+            });
+
+            // Select the whole number on focus so typing replaces it (replaces the old inline onfocus hack)
+            ['startInv', 'deliveries', 'sales', 'physicalDip'].forEach(id => {
+                const el = document.getElementById(id);
+                el.addEventListener('focus', () => el.select());
+                el.addEventListener('blur', () => { const v = parseQty(el.value); if (Number.isFinite(v)) el.value = volumeFmt.format(v); });
+            });
+            // If the tab stays open past midnight, keep the "today" limit of the date picker current
+            window.addEventListener('focus', () => refreshLogDateBounds(false));
 
             document.getElementById('themeToggle').addEventListener('click', () => {
                 const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
                 document.documentElement.setAttribute('data-theme', theme);
-                localStorage.setItem('phFuelTheme', theme);
+                storageSet('phFuelTheme', theme);
                 updateThemeIcon(theme);
             });
 
-            document.getElementById('fuelType').addEventListener('change', updateLivePriceLabel);
+            document.getElementById('fuelType').addEventListener('change', resetFormToDefaults);
 
             document.getElementById('priceConfigForm').addEventListener('submit', (e) => {
                 e.preventDefault();
-                const db = loadDB();
-                const diesel = parseFloat(document.getElementById('cfgDiesel').value);
-                const r91 = parseFloat(document.getElementById('cfg91').value);
-                const r95 = parseFloat(document.getElementById('cfg95').value);
-                const r97 = parseFloat(document.getElementById('cfg97').value);
+                const read = (id) => Number(document.getElementById(id).value);
+                const prices = { "Diesel": read('cfgDiesel'), "91 RON": read('cfg91'), "95 RON": read('cfg95'), "97 RON": read('cfg97') };
 
-                if ([diesel, r91, r95, r97].some(v => isNaN(v) || v < 0)) {
-                    alert("Please enter valid, non-negative prices for all products.");
+                if (Object.values(prices).some(v => !Number.isFinite(v) || v <= 0)) {
+                    showToast('Please enter a valid price greater than zero for every product.', 'error');
                     return;
                 }
 
-                db["Diesel"].price = diesel;
-                db["91 RON"].price = r91;
-                db["95 RON"].price = r95;
-                db["97 RON"].price = r97;
-
+                const db = loadDB();
+                Object.keys(prices).forEach(k => { db[k].price = round2(prices[k]); });
                 saveDB(db);
+                populatePriceInputs();
                 refreshIMSDisplay();
-                updateLivePriceLabel();
-                alert("Price Matrix updated! Dashboard metrics and logs have updated instantly to match current rates.");
+                updateRateBadge(); // badge only — must not overwrite an Opening Balance the user is typing
+                showToast('Prices saved. Tank cards and the live rate use the new prices; ledger entries already logged keep the rate they were recorded at.', 'success');
             });
 
             document.getElementById('trackerForm').addEventListener('submit', (e) => {
                 e.preventDefault();
                 const errEl = document.getElementById('formError');
                 errEl.textContent = '';
+                const fail = (msg, focusId) => {
+                    errEl.textContent = msg;
+                    if (focusId) document.getElementById(focusId).focus();
+                };
+                // Blank => NaN (so a missing dip reading can no longer silently become 0 L)
+                const readNum = (id) => {
+                    const v = document.getElementById(id).value.trim();
+                    return parseQty(v);
+                };
 
                 const date = document.getElementById('logDate').value;
                 const product = document.getElementById('fuelType').value;
-                const start = parseFloat(document.getElementById('startInv').value) || 0;
-                const delivery = parseFloat(document.getElementById('deliveries').value) || 0;
-                const sales = parseFloat(document.getElementById('sales').value) || 0;
-                const dip = parseFloat(document.getElementById('physicalDip').value) || 0;
+                const start = readNum('startInv');
+                const delivery = readNum('deliveries');
+                const sales = readNum('sales');
+                const dip = readNum('physicalDip');
 
                 const db = loadDB();
-                if (!db[product]) { errEl.textContent = 'Select a valid fuel product.'; return; }
+                if (!db[product]) return fail('Select a valid fuel product.', 'fuelType');
+                if (!date || date > localDateISO()) return fail('Pick a valid operations date (today or earlier).', 'logDate');
+                if (!Number.isFinite(start)) return fail('Enter the opening balance (use 0 if the tank was empty).', 'startInv');
+                if (!Number.isFinite(delivery)) return fail('Enter deliveries received (use 0 if none).', 'deliveries');
+                if (!Number.isFinite(sales)) return fail('Enter registered pump sales (use 0 if none).', 'sales');
+                if (!Number.isFinite(dip)) return fail('Enter the physical dipstick reading — it cannot be left blank.', 'physicalDip');
+                if ([start, delivery, sales, dip].some(v => v < 0)) return fail('Volumes cannot be negative.');
+
                 const capacity = db[product].capacity;
                 const productColor = db[product].color;
-
                 if (dip > capacity) {
-                    errEl.textContent = `Operational error: physical dip (${volumeFmt.format(dip)} L) exceeds maximum tank capacity (${volumeFmt.format(capacity)} L).`;
-                    return;
+                    return fail(`Operational error: physical dip (${volumeFmt.format(dip)} L) exceeds maximum tank capacity (${volumeFmt.format(capacity)} L).`, 'physicalDip');
                 }
                 if (sales > (start + delivery)) {
-                    errEl.textContent = "Registered sales cannot exceed baseline starting inventory plus inbound shipments.";
-                    return;
-                }
-                if ([start, delivery, sales, dip].some(v => v < 0)) {
-                    errEl.textContent = "Volumes cannot be negative.";
-                    return;
+                    return fail('Registered sales cannot exceed baseline starting inventory plus inbound shipments.', 'sales');
                 }
 
-                const unitPrice = db[product].price;
-                const expectedBook = (start + delivery) - sales;
-                const varianceVol = dip - expectedBook;
-                const variancePHP = varianceVol * unitPrice;
-                const threshold = sales * CRITICAL_VARIANCE_PCT;
-                const isCritical = Math.abs(varianceVol) > threshold;
-
-                db[product].currentStock = dip;
-                saveDB(db);
-
+                if (start > capacity) return fail('Opening balance exceeds tank capacity.', 'startInv');
+                if (round2(start + delivery - sales) > capacity) return fail('Opening plus deliveries less sales exceeds tank capacity.', 'deliveries');
+                const unitPrice = readNum('srp');
+                if (!(unitPrice > 0)) return fail('Enter the SRP used for this date.', 'srp');
                 const logs = loadLogs();
+                if (logs.some(l => l.date === date && l.product === product && (l.shift || 'Whole day') === document.getElementById('shift').value) && !confirm(`${product} already has an entry for ${date}. Add another (e.g. a second shift)?`)) return;
+                if (date < localDateISO() && !document.getElementById('srp').dataset.edited && !confirm(`Backdated entry: use the current SRP of ₱${unitPrice.toFixed(2)}?`)) return;
+                const openingOverride = Math.abs(start - db[product].currentStock) > 0.01;
+                if (openingOverride && !confirm(`Opening balance differs from the recorded stock of ${volumeFmt.format(db[product].currentStock)} L. Continue?`)) return;
+                // Round to 0.01 L first: floating-point noise (e.g. 0.1 + 0.2) must never trip a CRITICAL flag
+                const expectedBook = round2((start + delivery) - sales);
+                const varianceVol = round2(dip - expectedBook);
+                const variancePHP = round2(varianceVol * unitPrice);
+                const threshold = sales * CRITICAL_VARIANCE_PCT;
+                const isCritical = Math.abs(varianceVol) > threshold + 1e-9;
+
+                if (dip === 0 && expectedBook > 0 &&
+                    !confirm(`The dip reading is 0 L but the book balance is ${volumeFmt.format(expectedBook)} L. Record this tank as empty?`)) {
+                    return;
+                }
+
+                const prevStock = db[product].currentStock;
+                ensureBase(db, logs, product);
                 logs.unshift({
                     id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-                    date, product, sales, varianceVol, variancePHP, isCritical
+                    date, product, sales, varianceVol, variancePHP, isCritical, openingOverride, dipCm: document.getElementById('depth').value, waterCm: document.getElementById('water').value, shift: document.getElementById('shift').value, attendant: document.getElementById('attendant').value.trim(),
+                    unitPrice, opening: start, deliveries: delivery, expectedBook, physicalDip: dip, prevStock
                 });
-                saveLogs(logs);
+                if (!saveLogs(logs)) return fail('Entry was not saved: browser storage is full or blocked.');
+                applyStock(db, logs, product);
+                saveDB(db);
 
                 const resultBox = document.getElementById('resultBox');
                 resultBox.style.borderLeftColor = productColor;
@@ -755,37 +943,47 @@
             });
 
             document.getElementById('clearData').addEventListener('click', () => {
-                if (confirm("Wipe system transactional history logs? Data caches will reset to defaults.")) {
-                    localStorage.removeItem('fuelTrackerLogs');
-                    saveDB(JSON.parse(JSON.stringify(DEFAULT_FUEL_DB)));
+                if (confirm("Wipe ALL ledger history and reset tank stock, capacity and prices to defaults? This cannot be undone.")) {
+                    try { localStorage.removeItem('fuelTrackerLogs'); } catch (e) {}
+                    saveDB(cloneDefaults());
                     populatePriceInputs();
                     refreshIMSDisplay();
                     updateLivePriceLabel();
                     renderHistoricalLedger();
                     document.getElementById('resultBox').style.display = 'none';
                     resetFormToDefaults();
+                    showToast('All data deleted. Defaults restored.', 'info');
                 }
             });
 
             document.getElementById('exportCSV').addEventListener('click', () => {
                 const logs = loadLogs();
                 if (logs.length === 0) {
-                    alert("No ledger records found to export.");
+                    showToast('No ledger records found to export.', 'error');
                     return;
                 }
-                let csvContent = "data:text/csv;charset=utf-8,Date,Product Line,Sales Volume (L),Variance Vol (L),Variance Value (PHP),Status\n";
-                logs.forEach(l => {
-                    const cleanProduct = `"${String(l.product).replace(/"/g, '""')}"`;
-                    const statusText = l.isCritical ? 'CRITICAL' : 'NORMAL';
-                    csvContent += `${l.date},${cleanProduct},${l.sales},${l.varianceVol},${l.variancePHP},${statusText}\n`;
-                });
-                const encodedUri = encodeURI(csvContent);
-                const link = document.createElement("a");
-                link.setAttribute("href", encodedUri);
-                link.setAttribute("download", `Fuel_Audit_Ledger_${new Date().toISOString().split('T')[0]}.csv`);
+                const cell = (v) => {
+                    let s = (v === undefined || v === null) ? '' : String(v);
+                    if (typeof v === 'string' && /^[=+\-@]/.test(s)) s = "'" + s;
+                    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+                };
+                // Original six columns first (so existing spreadsheets keep working), audit-trail columns appended
+                const header = ['Date', 'Product Line', 'Sales Volume (L)', 'Variance Vol (L)', 'Variance Value (PHP)', 'Status',
+                                'Opening (L)', 'Deliveries (L)', 'Book Expected (L)', 'Physical Dip (L)', 'SRP Used (PHP/L)', 'Shift', 'Recorded By', 'Dip Depth (cm)', 'Water (cm)'];
+                const rows = logs.map(l => [
+                    l.date, l.product, l.sales, l.varianceVol, l.variancePHP, l.isCritical ? 'CRITICAL' : 'NORMAL',
+                    l.opening, l.deliveries, l.expectedBook, l.physicalDip, l.unitPrice, l.shift, l.attendant, l.dipCm, l.waterCm
+                ].map(cell).join(','));
+                const csv = '\uFEFF' + [header.join(','), ...rows].join('\r\n'); // BOM so Excel reads UTF-8
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `Fuel_Audit_Ledger_${localDateISO()}.csv`;
                 document.body.appendChild(link);
                 link.click();
                 document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
             });
 
             // Event delegation for per-row delete buttons
@@ -793,17 +991,32 @@
                 const btn = e.target.closest('.row-delete-btn');
                 if (!btn) return;
                 const id = btn.dataset.id;
-                if (!confirm("Remove this ledger entry? This cannot be undone.")) return;
-                const logs = loadLogs().filter(l => l.id !== id);
-                saveLogs(logs);
+                const allLogs = loadLogs();
+                const target = allLogs.find(l => l.id === id);
+                if (!target) return;
+
+                if (!confirm('Remove this entry? Tank stock will be recalculated. This cannot be undone.')) return;
+                const db = loadDB();
+                ensureBase(db, allLogs, target.product);
+                const rest = allLogs.filter(l => l.id !== id);
+                if (!saveLogs(rest)) return;
+                applyStock(db, rest, target.product);
+                saveDB(db);
+                refreshIMSDisplay();
+                if (document.getElementById('fuelType').value === target.product) updateLivePriceLabel();
                 renderHistoricalLedger();
             });
         });
 
+        function refreshLogDateBounds(setValue) {
+            const input = document.getElementById('logDate');
+            const today = localDateISO();
+            input.max = today;
+            if (setValue || !input.value) input.value = today;
+        }
         function initTheme() {
-            const savedTheme = localStorage.getItem('phFuelTheme') || 'light';
-            document.documentElement.setAttribute('data-theme', savedTheme);
-            updateThemeIcon(savedTheme);
+            // The <head> script already applied the saved/system theme; just sync the toggle button.
+            updateThemeIcon(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
         }
         function updateThemeIcon(theme) {
             const icon = document.getElementById('themeIcon');
@@ -830,17 +1043,23 @@
                 select.appendChild(opt);
             });
         }
-        function updateLivePriceLabel() {
+        function badgeTextColor(productName) { return productName === 'Diesel' ? '#0f172a' : '#ffffff'; } 
+        function updateRateBadge() {
             const db = loadDB();
             const pName = document.getElementById('fuelType').value;
-            if (!pName || !db[pName]) return;
-
+            if (!pName || !db[pName]) return null;
             const prod = db[pName];
             const badge = document.getElementById('formProductBadge');
             badge.style.backgroundColor = prod.color;
+            badge.style.color = badgeTextColor(pName);
             badge.textContent = `Rate: ₱${prod.price.toFixed(2)}/L`;
-
-            document.getElementById('startInv').value = prod.currentStock.toFixed(2);
+            const srp = document.getElementById('srp');
+            if (!srp.dataset.edited) srp.value = prod.price.toFixed(2);
+            return prod;
+        }
+        function updateLivePriceLabel() {
+            const prod = updateRateBadge();
+            if (prod) document.getElementById('startInv').value = volumeFmt.format(prod.currentStock);
         }
         function refreshIMSDisplay() {
             const db = loadDB();
@@ -864,7 +1083,7 @@
                     </div>
                     <div class="progress-container" role="progressbar" aria-valuenow="${pct.toFixed(0)}" aria-valuemin="0" aria-valuemax="100" aria-label="${productName} tank fill level">
                         <div class="progress-bar" style="width: ${Math.min(pct, 100)}%; background-color: ${barColor}">
-                            ${pct.toFixed(0)}%
+                            ${pct.toFixed(1)}%
                         </div>
                     </div>
                     <div class="tank-meta">
@@ -891,16 +1110,16 @@
                     <div class="value">${totalEntries}</div>
                 </div>
                 <div class="summary-chip">
-                    <div class="label">Critical Flags</div>
+                    <div class="label">Critical flags</div>
                     <div class="value" style="color:${criticalCount > 0 ? 'var(--danger)' : 'var(--success)'}">${criticalCount}</div>
                 </div>
                 <div class="summary-chip">
-                    <div class="label">Net Variance Vol</div>
+                    <div class="label">Net variance (L)</div>
                     <div class="value">${volumeFmt.format(totalVarianceVol)} L</div>
                 </div>
                 <div class="summary-chip">
-                    <div class="label">Net Variance Value</div>
-                    <div class="value" style="color:${totalVarianceValue < 0 ? 'var(--danger)' : 'var(--success)'}">₱${currencyFmt.format(totalVarianceValue)}</div>
+                    <div class="label">Net variance value</div>
+                    <div class="value" style="color:${totalVarianceValue < 0 ? 'var(--danger)' : 'var(--success)'}">${totalVarianceValue < 0 ? '-' : ''}₱${currencyFmt.format(Math.abs(totalVarianceValue))}</div>
                 </div>
             `;
         }
@@ -917,17 +1136,20 @@
             logs.forEach(l => {
                 const row = document.createElement('tr');
                 const statusCell = l.isCritical
-                    ? `<span class="text-danger">⚠️ Critical Variation</span>`
-                    : `<span class="text-success">Passed</span>`;
+                    ? `<span class="text-danger">Critical</span>`
+                    : `<span class="text-success">Normal</span>`;
+                const date = escapeHtml(l.date);
+                const product = escapeHtml(l.product);
+                const rateTip = Number.isFinite(l.unitPrice) ? ` title="SRP used: ₱${l.unitPrice.toFixed(2)}/L"` : '';
 
                 row.innerHTML = `
-                    <td>${l.date}</td>
-                    <td><strong>${l.product}</strong></td>
-                    <td>${l.sales.toLocaleString('en-PH')} L</td>
-                    <td class="${l.varianceVol < 0 ? 'text-danger' : ''}">${l.varianceVol > 0 ? '+' : ''}${l.varianceVol.toFixed(2)} L</td>
-                    <td class="${l.variancePHP < 0 ? 'text-danger' : ''}">₱${currencyFmt.format(l.variancePHP)}</td>
+                    <td>${date}<small class="hint">${escapeHtml([l.shift, l.attendant, Number(l.waterCm) > 0 ? `water ${l.waterCm} cm` : ''].filter(Boolean).join(', '))}</small></td>
+                    <td><strong>${product}</strong></td>
+                    <td>${volumeFmt.format(l.sales)} L</td>
+                    <td class="${l.varianceVol < 0 ? 'text-danger' : ''}">${l.varianceVol > 0 ? '+' : ''}${volumeFmt.format(l.varianceVol)} L</td>
+                    <td class="${l.variancePHP < 0 ? 'text-danger' : ''}"${rateTip}>${l.variancePHP < 0 ? '-' : ''}₱${currencyFmt.format(Math.abs(l.variancePHP))}</td>
                     <td>${statusCell}</td>
-                    <td><button type="button" class="row-delete-btn" data-id="${l.id}" aria-label="Delete entry for ${l.product} on ${l.date}">Delete</button></td>
+                    <td><button type="button" class="row-delete-btn" data-id="${escapeHtml(l.id)}" aria-label="Delete entry for ${product} on ${date}">Delete</button></td>
                 `;
                 body.appendChild(row);
             });
@@ -935,7 +1157,9 @@
         function resetFormToDefaults() {
             document.getElementById('deliveries').value = "0.00";
             document.getElementById('sales').value = "0.00";
-            document.getElementById('physicalDip').value = "0.00";
+            document.getElementById('physicalDip').value = "";
+            document.getElementById('formError').textContent = '';
+            delete document.getElementById('srp').dataset.edited;
             updateLivePriceLabel();
         }
 
@@ -951,11 +1175,14 @@
             document.getElementById('refSourceNote').textContent =
                 `Snapshot as of: ${MARKET_REFERENCE.asOfLabel} (${describeSnapshotAge(MARKET_REFERENCE.snapshotDate)}) — ${MARKET_REFERENCE.source}`;
         }
-        function describeSnapshotAge(snapshotDate) {
+        function snapshotAgeMonths(snapshotDate) {
             const now = new Date();
             let months = (now.getFullYear() - snapshotDate.getFullYear()) * 12 + (now.getMonth() - snapshotDate.getMonth());
             if (now.getDate() < snapshotDate.getDate()) months -= 1;
-            months = Math.max(months, 0);
+            return Math.max(months, 0);
+        }
+        function describeSnapshotAge(snapshotDate) {
+            const months = snapshotAgeMonths(snapshotDate);
             if (months === 0) return "updated this month";
             if (months === 1) return "⚠️ 1 month old";
             if (months <= 2) return `⚠️ ${months} months old`;
@@ -964,21 +1191,30 @@
         function applyReferenceToForm() {
             const brand = document.getElementById('refBrand').value;
             const data = MARKET_REFERENCE.brands[brand];
+            const months = snapshotAgeMonths(MARKET_REFERENCE.snapshotDate);
+            if (months > 2 && !confirm(`This reference snapshot is ${months} months old and very likely out of date. Load ${brand} figures into the price fields anyway?`)) {
+                return;
+            }
             const fieldMap = { "Diesel": "cfgDiesel", "91 RON": "cfg91", "95 RON": "cfg95", "97 RON": "cfg97" };
-            let skipped = [];
+            const skipped = [];
             Object.keys(fieldMap).forEach(product => {
                 const val = data[product];
                 if (val === null || val === undefined) { skipped.push(product); return; }
                 document.getElementById(fieldMap[product]).value = val.toFixed(2);
             });
-            let msg = `${brand} reference figures loaded into the Price Matrix fields below. Review them, then click "Save Price Matrix" to apply.`;
+            let msg = `${brand} reference figures loaded into the price fields above. Review them, then click "Save prices" to apply.`;
             if (skipped.length) msg += ` (No reference data for: ${skipped.join(', ')} — left unchanged.)`;
-            alert(msg);
+            showToast(msg, 'info', 8000);
         }
 
         /* ---------------- Nearest Station Locator ---------------- */
         let locatorMapInstance = null;
         let locatorMarkers = [];
+        // Public Overpass instances; the second is a fallback when the main one is overloaded
+        const OVERPASS_ENDPOINTS = [
+            'https://overpass-api.de/api/interpreter',
+            'https://overpass.kumi.systems/api/interpreter'
+        ];
 
         function haversineKm(lat1, lon1, lat2, lon2) {
             const R = 6371;
@@ -990,11 +1226,16 @@
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         }
 
+        // "All / Other Brands" makes the individual brand boxes redundant, so grey them out while it's ticked
+        function syncBrandFilters() {
+            const boxes = [...document.querySelectorAll('#brandFilterGroup input[type="checkbox"]')];
+            const all = boxes.find(b => b.value === '__ALL__');
+            boxes.forEach(b => { if (b !== all) b.disabled = !!(all && all.checked); });
+        }
         function getSelectedBrands() {
-            const boxes = document.querySelectorAll('#brandFilterGroup input[type="checkbox"]');
-            const selected = [];
-            boxes.forEach(b => { if (b.checked) selected.push(b.value); });
-            return selected;
+            const boxes = [...document.querySelectorAll('#brandFilterGroup input[type="checkbox"]')];
+            if (boxes.some(b => b.value === '__ALL__' && b.checked)) return ['__ALL__'];
+            return boxes.filter(b => b.checked).map(b => b.value);
         }
 
         function detectBrand(tags) {
@@ -1002,12 +1243,19 @@
             for (const [brand, pattern] of Object.entries(BRAND_PATTERNS)) {
                 if (pattern.test(haystack)) return brand;
             }
-            return tags.brand || tags.name || 'Unbranded / Other';
+            return tags.brand || tags.operator || 'Independent / Other';
+        }
+
+        function setLocateBusy(busy) {
+            const btn = document.getElementById('locateBtn');
+            btn.disabled = busy;
+            btn.textContent = busy ? '⏳ Searching…' : '📍 Find Nearest Stations';
         }
 
         function runStationLocator() {
             const statusEl = document.getElementById('locatorStatus');
             const listEl = document.getElementById('stationList');
+            if (document.getElementById('locateBtn').disabled) return; // a search is already running
             const selectedBrands = getSelectedBrands();
             if (selectedBrands.length === 0) {
                 statusEl.textContent = 'Select at least one brand (or "All / Other Brands") to search.';
@@ -1017,6 +1265,7 @@
                 statusEl.textContent = 'Geolocation is not supported by this browser.';
                 return;
             }
+            setLocateBusy(true);
             statusEl.textContent = '📍 Getting your current location…';
             listEl.innerHTML = '';
 
@@ -1026,53 +1275,75 @@
                     fetchNearbyStations(latitude, longitude, selectedBrands);
                 },
                 (err) => {
-                    statusEl.textContent = `Could not get your location (${err.message}). Please allow location access and try again.`;
+                    const reasons = {
+                        1: 'Location permission was denied. Allow location access for this site in your browser settings, then try again.',
+                        2: 'Your device could not determine its position. Check that GPS/location services are on, then try again.',
+                        3: 'Getting your location timed out. Try again, ideally with a better signal.'
+                    };
+                    statusEl.textContent = reasons[err.code] || `Could not get your location (${err.message}).`;
+                    setLocateBusy(false);
                 },
-                { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
             );
+        }
+
+        async function queryOverpass(query) {
+            let lastErr = new Error('no Overpass server reachable');
+            for (const url of OVERPASS_ENDPOINTS) {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 30000);
+                try {
+                    const resp = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: 'data=' + encodeURIComponent(query),
+                        signal: ctrl.signal
+                    });
+                    if (!resp.ok) throw new Error(`server returned ${resp.status}`);
+                    const data = await resp.json();
+                    // An overloaded Overpass node can answer 200 with an empty result and a "remark" instead of an error
+                    if (data.remark && !(data.elements || []).length && /error|timed out|out of memory/i.test(data.remark)) {
+                        throw new Error('server was overloaded');
+                    }
+                    return data;
+                } catch (err) {
+                    lastErr = err.name === 'AbortError' ? new Error('the request timed out') : err;
+                } finally {
+                    clearTimeout(timer);
+                }
+            }
+            throw lastErr;
         }
 
         async function fetchNearbyStations(lat, lon, selectedBrands) {
             const statusEl = document.getElementById('locatorStatus');
             const listEl = document.getElementById('stationList');
-            const radius = document.getElementById('searchRadius').value;
+            const radius = Number(document.getElementById('searchRadius').value);
             statusEl.textContent = '🔎 Searching nearby fuel stations…';
 
             const query = `[out:json][timeout:25];(node["amenity"="fuel"](around:${radius},${lat},${lon});way["amenity"="fuel"](around:${radius},${lat},${lon}););out center tags;`;
 
             try {
-                const resp = await fetch('https://overpass-api.de/api/interpreter', {
-                    method: 'POST',
-                    body: 'data=' + encodeURIComponent(query)
-                });
-                if (!resp.ok) throw new Error(`Overpass API returned ${resp.status}`);
-                const data = await resp.json();
+                const data = await queryOverpass(query);
 
-                let stations = (data.elements || []).map(el => {
+                const wantsAll = selectedBrands.includes('__ALL__');
+                const matching = (data.elements || []).map(el => {
                     const tags = el.tags || {};
                     const elLat = el.lat ?? el.center?.lat;
                     const elLon = el.lon ?? el.center?.lon;
                     if (elLat == null || elLon == null) return null;
-                    const brand = detectBrand(tags);
                     return {
                         name: tags.name || tags.brand || 'Unnamed Fuel Station',
-                        brand,
+                        brand: detectBrand(tags),
                         lat: elLat,
                         lon: elLon,
                         distanceKm: haversineKm(lat, lon, elLat, elLon),
                         address: [tags['addr:street'], tags['addr:city']].filter(Boolean).join(', ')
                     };
-                }).filter(Boolean);
+                }).filter(s => s && (wantsAll || selectedBrands.includes(s.brand)))
+                  .sort((a, b) => a.distanceKm - b.distanceKm);
 
-                const wantsAll = selectedBrands.includes('__ALL__');
-                const wantedNamedBrands = selectedBrands.filter(b => b !== '__ALL__');
-                stations = stations.filter(s => {
-                    if (wantsAll) return true;
-                    return wantedNamedBrands.includes(s.brand);
-                });
-
-                stations.sort((a, b) => a.distanceKm - b.distanceKm);
-                stations = stations.slice(0, 20);
+                const stations = matching.slice(0, 20);
 
                 if (stations.length === 0) {
                     statusEl.textContent = 'No matching fuel stations found in this radius. Try a larger radius or different brands.';
@@ -1081,45 +1352,59 @@
                     return;
                 }
 
-                statusEl.textContent = `Found ${stations.length} station${stations.length === 1 ? '' : 's'} within ${(radius / 1000).toFixed(0)} km, sorted by distance.`;
+                const capNote = matching.length > stations.length ? ` (${matching.length} matched — showing the nearest ${stations.length})` : '';
+                statusEl.textContent = `Found ${stations.length} station${stations.length === 1 ? '' : 's'} within ${radius / 1000} km, sorted by distance${capNote}.`;
                 renderStationList(stations);
                 renderLocatorMap(lat, lon, stations);
             } catch (err) {
-                statusEl.textContent = `Search failed: ${err.message}. The Overpass API may be busy — please try again in a moment.`;
+                statusEl.textContent = `Search failed: ${err.message}. The Overpass servers may be busy — please try again in a moment.`;
+            } finally {
+                setLocateBusy(false);
             }
         }
 
         function renderStationList(stations) {
             const listEl = document.getElementById('stationList');
-            listEl.innerHTML = stations.map(s => {
+            listEl.innerHTML = stations.map((s, i) => {
                 const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`;
                 return `
                 <li class="station-item">
                     <div>
-                        <div class="station-name">${escapeHtml(s.name)} <span class="brand-chip" style="background:${brandColor(s.brand)}">${escapeHtml(s.brand)}</span></div>
+                        <div class="station-name">${escapeHtml(s.name)} <span class="brand-chip" style="background:${brandColor(s.brand)}; color:${brandTextColor(s.brand)}">${escapeHtml(s.brand)}</span></div>
                         <div class="station-meta">${escapeHtml(s.address) || 'Address not tagged in OpenStreetMap'}</div>
                     </div>
                     <div style="text-align:right;">
                         <div class="station-distance">${s.distanceKm.toFixed(2)} km</div>
                         <a class="station-dir-link" href="${dirUrl}" target="_blank" rel="noopener">Directions ↗</a>
+                        <button type="button" class="station-map-btn" data-index="${i}">Show on map</button>
                     </div>
                 </li>`;
             }).join('');
         }
 
         function brandColor(brand) {
-            const map = { "Petron": "#dc2626", "Shell": "#eab308", "Caltex": "#dc2626", "SeaOil": "#16a34a" };
+            const map = { "Petron": "#1d4ed8", "Shell": "#eab308", "Caltex": "#dc2626", "SeaOil": "#16a34a",
+                          "Phoenix": "#c2410c", "Unioil": "#0f766e", "Flying V": "#7c3aed" };
             return map[brand] || '#64748b';
         }
+        function brandTextColor(brand) { return brand === 'Shell' ? '#0f172a' : '#ffffff'; } // white on yellow is unreadable
 
         function escapeHtml(str) {
             const div = document.createElement('div');
-            div.textContent = str || '';
-            return div.innerHTML;
+            div.textContent = str == null ? '' : String(str);
+            return div.innerHTML.replace(/"/g, '&quot;');
         }
 
         function hideLocatorMap() {
             document.getElementById('locatorMap').style.display = 'none';
+        }
+
+        function focusStationOnMap(index) {
+            const marker = locatorMarkers[index];
+            if (!locatorMapInstance || !marker) return;
+            locatorMapInstance.setView(marker.getLatLng(), Math.max(locatorMapInstance.getZoom(), 16));
+            marker.openPopup();
+            document.getElementById('locatorMap').scrollIntoView({ block: 'nearest' });
         }
 
         function renderLocatorMap(lat, lon, stations) {
@@ -1138,7 +1423,8 @@
             locatorMarkers = [];
 
             locatorMapInstance = L.map('locatorMap').setView([lat, lon], 13);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            // OSM's tile policy asks clients to use the single tile.openstreetmap.org host (the {s} subdomains are deprecated)
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '&copy; OpenStreetMap contributors',
                 maxZoom: 19
             }).addTo(locatorMapInstance);
@@ -1147,19 +1433,263 @@
                 .addTo(locatorMapInstance)
                 .bindPopup('Your location');
 
+            // locatorMarkers[i] always matches stations[i] (used by the "Show on map" buttons)
             stations.forEach(s => {
                 const marker = L.marker([s.lat, s.lon]).addTo(locatorMapInstance);
                 marker.bindPopup(`<strong>${escapeHtml(s.name)}</strong><br>${escapeHtml(s.brand)}<br>${s.distanceKm.toFixed(2)} km away`);
                 locatorMarkers.push(marker);
             });
 
-            // Fit map to show all markers
             const bounds = L.latLngBounds([[lat, lon], ...stations.map(s => [s.lat, s.lon])]);
             locatorMapInstance.fitBounds(bounds, { padding: [30, 30] });
 
             // Leaflet needs a nudge to size correctly inside a dynamically-shown container
-            setTimeout(() => locatorMapInstance.invalidateSize(), 100);
+            setTimeout(() => locatorMapInstance && locatorMapInstance.invalidateSize(), 100);
         }
     </script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+const $=id=>document.getElementById(id), q=s=>document.querySelector(s), n=v=>volumeFmt.format(v);
+const peso=v=>(v<0?'-₱':'₱')+currencyFmt.format(Math.abs(v));
+const views={dashboard:'FIMS operations dashboard',inventory:'Fuel inventory management',variance:'Variance checker',reports:'Reports',audit:'Audit trail',stations:'Nearby stations',glossary:'Glossary and help'};
+const box=q('.container'), form=$('trackerForm').closest('.card'), ledger=$('auditTable').closest('.card'),
+ price=q('.price-panel'), locator=$('locateBtn').closest('.card'), tanks=$('imsMonitorRow'), foot=q('footer'), help=q('header details'), theme=$('themeToggle');
+const old=[...box.children];
+const side=document.createElement('aside');side.className='side';
+side.innerHTML='<div class="brand">FIMS<small>Fuel Inventory Management System</small></div><nav>'+Object.entries(views).map(([k,v])=>`<button type="button" data-v="${k}">${v}</button>`).join('')+'</nav>';
+const main=document.createElement('main');main.className='main';
+main.innerHTML='<div class="top"><h1 id="vTitle"></h1></div>'+Object.keys(views).map(k=>`<section class="view" id="v-${k}" hidden></section>`).join('');
+box.append(side,main);main.querySelector('.top').append(theme);
+$('v-dashboard').innerHTML='<div class="kpis" id="kpis"></div><div id="tankSlot" style="margin-bottom:1rem"></div><div class="two"><div class="card"><h2>Sales by operations date (liters)</h2><div class="bars" id="bars"></div></div><div class="card"><h2>Stock distribution</h2><div id="dist"></div></div></div>';
+$('tankSlot').append(tanks);
+$('v-inventory').innerHTML='<div class="card"><h2>Tank inventory</h2><div class="table-container" id="invT"></div></div>';
+$('v-inventory').append(price,help);
+$('v-variance').append(form);
+$('v-reports').innerHTML='<div class="card"><h2>Summary per product</h2><div class="table-container" id="repT"></div></div>';
+$('v-reports').append(ledger);
+$('v-audit').innerHTML='<div class="card"><h2>Activity log</h2><p class="station-meta">Saved in this browser only, so it is not tamper-proof. Records the latest 500 actions from now on.</p><div class="table-container" id="trailT"></div></div>';
+$('v-stations').append(locator);main.append(foot);
+old.forEach(e=>{if(e.parentNode===box)e.remove()});
+const table=(head,rows,empty)=>`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${head.length}">${empty}</td></tr>`}</tbody></table>`;
+const trail=()=>{try{const a=JSON.parse(storageGet('phFuelTrail'));return Array.isArray(a)?a:[]}catch(e){return []}};
+function record(action,detail){storageSet('phFuelTrail',JSON.stringify([{t:new Date().toLocaleString('en-PH'),action,detail},...trail()].slice(0,500)));drawTrail();}
+function drawTrail(){$('trailT').innerHTML=table(['When','Action','Details'],trail().map(x=>[x.t,x.action,x.detail].map(escapeHtml)),'No activity yet. Save a price or run a variance check.');}
+function draw(){
+ const db=loadDB(),logs=loadLogs(),names=Object.keys(db),stock=names.reduce((a,k)=>a+db[k].currentStock,0);
+ const low=names.filter(k=>db[k].currentStock/db[k].capacity<=REORDER_SAFETY_PCT).length;
+ $('kpis').innerHTML=[['#0b1f4d','Total fuel stock',n(stock)+' L'],['#c2410c','Tanks to reorder (30% or less)',low],['#b91c1c','Critical variance flags',logs.filter(l=>l.isCritical).length],['#0e7490','Net variance value',peso(logs.reduce((a,l)=>a+l.variancePHP,0))]].map(([c,l,v])=>`<div class="kpi" style="background:${c}"><span>${l}</span><b>${v}</b></div>`).join('');
+ const by={};logs.forEach(l=>by[l.date]=(by[l.date]||0)+l.sales);
+ const days=Object.keys(by).sort().slice(-7),max=Math.max(1,...days.map(d=>by[d]));
+ $('bars').innerHTML=days.map(d=>`<div><span>${n(by[d])}</span><i style="height:${by[d]/max*75}%"></i>${escapeHtml(d.slice(5))}</div>`).join('')||'<p>No entries yet. Run a variance check to see sales here.</p>';
+ let at=0;const seg=names.map(k=>{const a=at;at+=stock?db[k].currentStock/stock*100:0;return `${db[k].color} ${a}% ${at}%`});
+ $('dist').innerHTML=`<div class="donut" style="background:conic-gradient(${seg})"></div>`+names.map(k=>`<div class="row"><span><span class="badge-dot" style="background:${db[k].color}"></span>${k}</span><b>${n(db[k].currentStock)} L</b></div>`).join('');
+ $('invT').innerHTML=table(['Product','Stock (L)','Capacity (L)','Space left (L)','SRP','Value at SRP'],names.map(k=>{const t=db[k];return [k,n(t.currentStock),n(t.capacity),n(t.capacity-t.currentStock),peso(t.price),peso(t.currentStock*t.price)]}));
+ $('repT').innerHTML=table(['Product','Entries','Sales (L)','Variance (L)','Variance value','Critical'],names.map(k=>{const p=logs.filter(l=>l.product===k),sum=f=>p.reduce((a,l)=>a+l[f],0);return [k,p.length,n(sum('sales')),n(sum('varianceVol')),peso(sum('variancePHP')),p.filter(l=>l.isCritical).length]}));
+}
+const _db=saveDB,_logs=saveLogs,_ims=refreshIMSDisplay,_led=renderHistoricalLedger;
+saveDB=db=>{const before=loadDB();_db(db);Object.keys(db).forEach(k=>{if(before[k].price!==db[k].price)record('Price changed',`${k}: ${peso(before[k].price)} to ${peso(db[k].price)}`)});};
+saveLogs=logs=>{const before=loadLogs();if(!_logs(logs))return false;const say=(a,l)=>record(a,`${l.product}, ${l.date}: sales ${n(l.sales)} L, variance ${n(l.varianceVol)} L`);logs.filter(l=>!before.some(b=>b.id===l.id)).forEach(l=>say('Entry added',l));before.filter(b=>!logs.some(l=>l.id===b.id)).forEach(l=>say('Entry deleted',l));return true;};
+refreshIMSDisplay=()=>{_ims();draw();};renderHistoricalLedger=()=>{_led();draw();};
+let count=0;$('clearData').addEventListener('click',()=>count=loadLogs().length,true);
+$('clearData').addEventListener('click',()=>{if(count&&!loadLogs().length)record('Data wiped',count+' ledger entries removed')});
+$('exportCSV').addEventListener('click',()=>{if(loadLogs().length)record('CSV exported',loadLogs().length+' entries')});
+function show(v){if(!views[v])v='dashboard';history.replaceState(null,'','#'+v);Object.keys(views).forEach(k=>$('v-'+k).hidden=k!==v);side.querySelectorAll('button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));$('vTitle').textContent=views[v];if(v==='stations'&&locatorMapInstance){locatorMapInstance.invalidateSize();if(locatorMarkers.length)locatorMapInstance.fitBounds(L.featureGroup(locatorMarkers).getBounds(),{padding:[30,30]});}}
+side.addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+const first=location.hash.slice(1);draw();drawTrail();show(first);
+window.addEventListener('storage',()=>{refreshIMSDisplay();renderHistoricalLedger();updateLivePriceLabel();drawTrail();});
+// tank capacity
+const cap=document.createElement('form');cap.className='card price-grid-inputs';
+cap.innerHTML='<h2 style="grid-column:1/-1">Tank capacity (liters)</h2>'+Object.entries(loadDB()).map(([k,t])=>`<div><label>${k}<input type="text" inputmode="decimal" required data-k="${k}" value="${n(t.capacity)}"></label></div>`).join('')+'<button type="submit">Save capacity</button>';
+$('v-inventory').append(cap);
+cap.addEventListener('submit',e=>{e.preventDefault();const db=loadDB(),all=[...cap.querySelectorAll('input')];
+ if(all.some(i=>!(parseQty(i.value)>0)||parseQty(i.value)<db[i.dataset.k].currentStock))return showToast('Capacity cannot be lower than the current stock.','error');
+ const changed=all.filter(i=>db[i.dataset.k].capacity!==parseQty(i.value));changed.forEach(i=>db[i.dataset.k].capacity=parseQty(i.value));saveDB(db);refreshIMSDisplay();
+ changed.forEach(i=>record('Capacity changed',`${i.dataset.k}: ${n(parseQty(i.value))} L`));showToast('Tank capacity saved.','success');});
+// backup and restore
+const act=ledger.querySelector('.actions');
+act.insertAdjacentHTML('beforeend','<button type="button" class="btn-sec" id="bk">Download backup</button><button type="button" class="btn-sec" id="rs">Restore backup</button><input type="file" id="rsFile" accept=".json" hidden>');
+$('bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({db:loadDB(),logs:loadLogs(),trail:trail(),charts:JSON.parse(storageGet('phFuelCharts')||'{}')})],{type:'application/json'}));a.download=`FIMS_backup_${localDateISO()}.json`;a.click();};
+$('rs').onclick=()=>$('rsFile').click();
+$('rsFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const d=JSON.parse(await f.text());if(!d.db||!Array.isArray(d.logs))throw 0;
+  if(!confirm('Replace all current data with this backup?'))return;
+  const ok=storageSet('fuelTrackerLogs',JSON.stringify(d.logs))&&storageSet('phFuelDB',JSON.stringify(d.db))&&storageSet('phFuelTrail',JSON.stringify(d.trail||[]));
+  if(!ok)return warnStorageFailure();if(d.charts)storageSet('phFuelCharts',JSON.stringify(d.charts));location.reload();
+ }catch(x){showToast('That file is not a valid FIMS backup.','error');}};
+});
+</script>
+<style>.hint{display:block;font-size:.76rem;color:var(--text-secondary);margin:.25rem 0 0}.page-hint{font-size:.86rem;margin:0 0 1rem;padding:.6rem .8rem;border-left:4px solid var(--gold);background:var(--surface);border-radius:6px}</style>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+const pages={dashboard:'A quick look at your tanks. The cards count tanks at 30% or less, entries flagged Critical, and the total peso value of all variances.',
+inventory:'Check stock and space left, update pump prices (usually Tuesdays, 6:00 AM) and set tank capacities.',
+variance:'Do this at the end of a shift or day. Enter the figures from top to bottom, then save.',
+reports:'Totals per product and every saved entry. Download a backup regularly: your data is kept only in this browser.',
+audit:'Shows what was changed and when, such as entries, prices and capacities.',
+stations:'Choose brands and a radius, then allow location access. Needs an internet connection.'};
+Object.entries(pages).forEach(([k,t])=>{const e=document.createElement('p');e.className='page-hint';e.textContent=t;document.getElementById('v-'+k).prepend(e);});
+const fields={logDate:'The day these sales happened, not necessarily today.',fuelType:'Choose this first. Changing it clears the figures below.',
+srp:'Filled with the current price. For a past date, type the price used on that day.',
+startInv:'Stock at the start. Filled from the last recorded dipstick reading.',deliveries:'Liters received from tankers. Enter 0 if none.',
+sales:'Liters sold, based on the pump totalizer readings.',physicalDip:'Liters actually in the tank, as measured. Variance = this minus (opening + deliveries − sales). A minus means fuel is missing.'};
+Object.entries(fields).forEach(([id,t])=>{const i=document.getElementById(id),h=document.createElement('small');h.className='hint';h.id=id+'Hint';h.textContent=t;i.after(h);i.setAttribute('aria-describedby',h.id);});
+});
+</script>
+<style>@media print{.side,.actions,#filters,.page-hint,.row-delete-btn,#themeToggle,footer,.toast{display:none!important}.container{display:block}body{background:#fff}.table-container{max-height:none;overflow:visible}table{min-width:0;font-size:11px}tr[hidden]{display:none}}</style>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+const $=id=>document.getElementById(id),f=v=>volumeFmt.format(v);
+$('summaryStrip').insertAdjacentHTML('beforebegin','<div id="filters" class="ref-controls"><div class="form-group"><label for="from">From</label><input type="date" id="from"></div><div class="form-group"><label for="to">To</label><input type="date" id="to"></div><div class="form-group"><label for="fp">Product</label><select id="fp"><option value="">All products</option>'+Object.keys(loadDB()).map(k=>`<option>${k}</option>`).join('')+'</select></div><button type="button" class="btn-sec" id="print">Print report</button></div><p class="hint" id="shown"></p>');
+document.querySelector('#v-dashboard .two').insertAdjacentHTML('afterend','<div class="card" style="margin-top:1rem"><h2>Variance trend (liters)</h2><div class="bars" id="trend"></div><small class="hint">Net variance per day, last 7 recorded days. Red means short, green means over.</small></div>');
+function extra(){
+ const logs=loadLogs(),from=$('from').value,to=$('to').value,prod=$('fp').value,rows=$('ledgerBody').rows;
+ let count=0,sales=0,vol=0,php=0;
+ logs.forEach((l,i)=>{const ok=(!from||l.date>=from)&&(!to||l.date<=to)&&(!prod||l.product===prod);if(rows[i])rows[i].hidden=!ok;if(ok){count++;sales+=l.sales;vol+=l.varianceVol;php+=l.variancePHP;}});
+ $('shown').textContent=`Showing ${count} of ${logs.length} entries: sales ${f(sales)} L, variance ${f(vol)} L, value ${php<0?'-':''}₱${currencyFmt.format(Math.abs(php))}. The filters apply to the ledger only.`;
+ const by={};logs.forEach(l=>by[l.date]=(by[l.date]||0)+l.varianceVol);
+ const days=Object.keys(by).sort().slice(-7),max=Math.max(1,...days.map(d=>Math.abs(by[d])));
+ $('trend').innerHTML=days.map(d=>`<div><span>${f(by[d])}</span><i style="height:${Math.abs(by[d])/max*75}%;background:${by[d]<0?'#dc2626':'#15803d'}"></i>${escapeHtml(d.slice(5))}</div>`).join('')||'<p>No entries yet.</p>';
+ const db=loadDB(),cards=document.querySelectorAll('.tank-card');
+ Object.keys(db).forEach((k,i)=>{if(!cards[i])return;cards[i].querySelector('.days')?.remove();
+  const mine=logs.filter(l=>l.product===k),d=[...new Set(mine.map(l=>l.date))].sort().slice(-7);
+  const avg=d.length?mine.filter(l=>d.includes(l.date)).reduce((a,l)=>a+l.sales,0)/d.length:0;
+  cards[i].insertAdjacentHTML('beforeend',`<small class="hint days">${avg>0?`About ${Math.floor(db[k].currentStock/avg).toLocaleString('en-PH')} days of stock left (average of ${d.length} recorded day${d.length>1?'s':''})`:'Days of stock left: needs sales entries'}</small>`);});
+}
+const a=renderHistoricalLedger,b=refreshIMSDisplay;
+renderHistoricalLedger=()=>{a();extra();};refreshIMSDisplay=()=>{b();extra();};
+['from','to','fp'].forEach(id=>$(id).addEventListener('change',extra));
+$('print').addEventListener('click',()=>window.print());
+extra();
+});
+</script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+const abbr=[['FIMS','Fuel Inventory Management System, the name of this app.'],['SRP','Suggested Retail Price: the price per liter used to value fuel.'],['PH','Philippines.'],['UST','Underground Storage Tank, where the station keeps its fuel.'],['RON','Research Octane Number, the grade of gasoline (91, 95, 97).'],['L','Liter.'],['₱ / PHP','Philippine peso.'],['DOE','Department of Energy.'],['CSV','A spreadsheet file that opens in Excel or Google Sheets.'],['JSON','The file type used for FIMS backups.'],['PDF','A file format for sharing or printing documents.']];
+const terms=[['Opening stock','Liters in the tank at the start of the day or shift.'],['Deliveries','Liters received from a tanker truck.'],['Pump sales','Liters sold through the pumps.'],['Totalizer','The pump counter that records all liters dispensed.'],['Dipstick reading','Liters actually in the tank, measured by hand.'],['Expected book stock','Opening stock plus deliveries, less pump sales.'],['Variance','Dipstick reading less expected book stock. Negative means short.'],['Critical','A variance larger than 0.5% of the liters sold.'],['Priority Order Alert','The tank is at 30% or less. Time to order.'],['Audit trail','A record of changes and when they were made.'],['Calibration chart','A table that converts dipstick depth (cm) to liters for one tank.'],['Water-finding paste','Paste on the dipstick that changes color where it touches water.'],['Backup','A copy of your data that you can restore later.']];
+const list=(t,a)=>`<div class="card" style="margin-bottom:1rem"><h2>${t}</h2><dl>${a.map(([k,v])=>`<div class="term"><dt><b>${k}</b></dt><dd>${v}</dd></div>`).join('')}</dl></div>`;
+document.getElementById('v-glossary').innerHTML='<p class="page-hint">New to FIMS? Start with the three steps below, or search for a word you do not know.</p><div class="card" style="margin-bottom:1rem"><h2>Getting started</h2><ol style="padding-left:1.2rem"><li>Set the current prices in Fuel inventory management.</li><li>At the end of a shift, fill in the Variance checker and save.</li><li>Review results in Reports and download a backup.</li></ol></div><div class="form-group"><label for="find">Search the glossary</label><input type="search" id="find" placeholder="e.g. UST or variance"></div>'+list('Abbreviations',abbr)+list('Terms',terms)+'<p class="hint" id="none" hidden>No match. Try a shorter word.</p>';
+document.getElementById('find').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();let n=0;document.querySelectorAll('.term').forEach(t=>{t.hidden=!t.textContent.toLowerCase().includes(q);if(!t.hidden)n++;});document.getElementById('none').hidden=n>0;});
+});
+</script>
+<style>.term{padding:.45rem 0;border-bottom:1px solid var(--border);font-size:.88rem}.term[hidden]{display:none}.term dd{color:var(--text-secondary)}</style>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+const $=id=>document.getElementById(id);
+const charts=()=>{try{return JSON.parse(storageGet('phFuelCharts'))||{}}catch(e){return {}}};
+function liters(c,cm){ if(cm===0)return 0; if(cm<c[0][0]||cm>c[c.length-1][0])return NaN;
+ const i=Math.max(1,c.findIndex(r=>r[0]>=cm)),[a,x]=c[i-1],[b,y]=c[i];return x+(y-x)*(cm-a)/(b-a);}
+function convert(){
+ const c=charts()[$('fuelType').value],d=$('depth'),out=$('physicalDip'),msg=$('depthMsg');
+ d.disabled=!c;out.readOnly=false;
+ if(!c){msg.textContent='No chart for this tank yet. Add one in Fuel inventory management, or type the liters below.';return;}
+ msg.textContent=`Chart covers ${c[0][0]} to ${c[c.length-1][0]} cm. Liters fill in automatically.`;
+ if(d.value==='')return;
+ out.readOnly=true;const w=Number($('water').value||0),v=liters(c,+d.value)-liters(c,w);
+ if($('water').value===''){out.value='';msg.textContent='Enter the water level too (0 if none).';}
+ else if(!(v>=0)||w>+d.value){out.value='';msg.textContent='Reading is outside the chart, or water is higher than the depth.';}
+ else{out.value=volumeFmt.format(round2(v));msg.textContent=w>0?'Water detected: it is subtracted from the liters. Report it and have the tank checked before selling.':'Converted using this tank\u2019s chart.';}
+}
+['depth','water'].forEach(id=>$(id).addEventListener('input',convert));
+const clear=()=>{$('depth').value=$('water').value=$('physicalDip').value='';convert();};
+$('fuelType').addEventListener('change',clear);
+const orig=resetFormToDefaults;resetFormToDefaults=()=>{orig();clear();};
+const card=document.createElement('div');card.className='card';
+card.innerHTML='<h2>Tank calibration charts</h2><p class="hint">Use the chart made for this exact tank. Paste one line per reading: depth in cm, then liters (for example, copied from two Excel columns).</p><div class="form-group"><label for="cTank">Tank</label><select id="cTank">'+Object.keys(loadDB()).map(k=>`<option>${k}</option>`).join('')+'</select></div><textarea id="cText" rows="8" style="width:100%;background:var(--input-bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:.5rem" aria-label="Calibration chart rows"></textarea><button type="button" id="cSave" style="width:auto">Save chart</button><p class="hint" id="cMsg"></p>';
+$('v-inventory').append(card);
+const load=()=>{const c=charts()[$('cTank').value];$('cText').value=c?c.map(r=>r.join('\t')).join('\n'):'';$('cMsg').textContent=c?`${c.length} readings saved.`:'No chart saved for this tank.';};
+$('cTank').addEventListener('change',load);
+$('cSave').addEventListener('click',()=>{
+ const tank=$('cTank').value,rows=[],say=t=>$('cMsg').textContent=t;
+ const lines=$('cText').value.split('\n');
+ for(let i=0;i<lines.length;i++){const line=lines[i].replace(/"/g,'').trim();if(!line||(i===0&&!/^\d/.test(line)))continue;
+  const m=line.match(/^(\d+(?:\.\d+)?)\s*[,;\s]\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)$/);
+  if(!m)return say(`Line ${i+1} is not "depth, liters". Nothing was saved.`);
+  const r=[+m[1],+m[2].replace(/,/g,'')],last=rows[rows.length-1];
+  if(last&&(r[0]<=last[0]||r[1]<last[1]))return say(`Line ${i+1}: depth must increase and liters must not go down. Nothing was saved.`);
+  rows.push(r);}
+ if(rows.length<2)return say('Add at least two readings.');
+ if(rows[rows.length-1][1]>loadDB()[tank].capacity)return say('The chart goes above the tank capacity. Correct the capacity first.');
+ const all=charts();all[tank]=rows;if(!storageSet('phFuelCharts',JSON.stringify(all)))return warnStorageFailure();
+ say(`${rows.length} readings saved.`);convert();
+});
+load();convert();
+});
+</script>
+<style>
+#v-variance .card{border:4px solid var(--fuel)}
+#v-variance .card input,#v-variance .card select{border:2px solid var(--fuel)!important}
+#v-variance .card input:focus,#v-variance .card select:focus{box-shadow:0 0 0 4px color-mix(in srgb,var(--fuel) 35%,transparent)}
+#fuelBanner{background:var(--fuel-fill);color:var(--fuel-text);font-weight:800;font-size:1.05rem;text-align:center;padding:.6rem;border-radius:8px;margin-bottom:.9rem}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+const sel=document.getElementById('fuelType'),form=document.getElementById('trackerForm'),card=form.closest('.card');
+form.insertAdjacentHTML('afterbegin','<div id="fuelBanner" aria-live="polite"></div>');
+const map={'Diesel':['#ca8a04','#facc15','#0f172a'],'91 RON':['#15803d','#15803d','#fff'],'95 RON':['#dc2626','#dc2626','#fff'],'97 RON':['#1d4ed8','#1d4ed8','#fff']};
+function paint(){const c=map[sel.value];if(!c)return;['--fuel','--fuel-fill','--fuel-text'].forEach((v,i)=>card.style.setProperty(v,c[i]));document.getElementById('fuelBanner').textContent='You are entering: '+sel.value;}
+sel.addEventListener('change',paint);paint();
+});
+</script>
+<style>
+.tank-card[data-fuel]{border:4px solid var(--edge)}
+tr[data-fuel] td{border-top:2px solid var(--edge);border-bottom:2px solid var(--edge)}
+tr[data-fuel] td:first-child{border-left:8px solid var(--edge)}tr[data-fuel] td:last-child{border-right:2px solid var(--edge)}
+input[data-fuel],select[data-fuel],textarea[data-fuel]{border:3px solid var(--edge)!important}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+const C={'Diesel':'#ca8a04','91 RON':'#15803d','95 RON':'#dc2626','97 RON':'#1d4ed8'};
+const $=id=>document.getElementById(id);
+function mark(el,name){if(!el)return;if(C[name]){el.dataset.fuel=name;el.style.setProperty('--edge',C[name]);}else{delete el.dataset.fuel;}}
+function paint(){
+ document.querySelectorAll('.tank-card').forEach(c=>mark(c,c.querySelector('.tank-title').textContent.trim()));
+ document.querySelectorAll('.main tbody tr').forEach(r=>mark(r,[...r.cells].slice(0,2).map(c=>c.textContent.trim()).find(t=>C[t])));
+ Object.entries({cfgDiesel:'Diesel',cfg91:'91 RON',cfg95:'95 RON',cfg97:'97 RON'}).forEach(([id,n])=>mark($(id),n));
+ document.querySelectorAll('input[data-k]').forEach(i=>mark(i,i.dataset.k));
+ mark($('cTank'),$('cTank')?.value);mark($('cText'),$('cTank')?.value);mark($('fp'),$('fp')?.value);
+}
+new MutationObserver(paint).observe(document.querySelector('.main'),{childList:true,subtree:true});
+['cTank','fp'].forEach(id=>$(id)?.addEventListener('change',paint));
+paint();
+});
+</script>
+<style>.themes{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;font-size:.8rem}.themes select{width:auto;padding:.3rem .5rem;font-size:.85rem}.themes input[type=color]{width:44px;height:32px;padding:2px;cursor:pointer}.main h2,.top h1,.price-panel-title,.workflow-details summary{color:var(--head)!important}</style>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+const $=id=>document.getElementById(id),root=document.documentElement;
+const P={light:{gray:['Soft gray','#d9dee5','#e8ebf0','#f4f5f7'],cream:['Warm cream','#e9e1cf','#f4eedf','#fbf7ec'],mint:['Mint','#d5e4dc','#e6efe9','#f3f8f5'],sky:['Sky blue','#d3e0ee','#e4edf6','#f2f6fb']},
+dark:{navy:['Navy','#0b1224','#1e293b','#0f172a'],charcoal:['Charcoal','#16181d','#23262d','#1b1d23'],forest:['Forest','#0c1a15','#162a22','#10211b'],plum:['Plum','#17111f','#271e33','#1d1627']}};
+const hex=a=>'#'+a.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(h,to,t)=>hex(rgb(h).map(v=>v+(to-v)*t));
+const lum=h=>{const[r,g,b]=rgb(h);return (.2126*r+.7152*g+.0722*b)/255};
+const mode=()=>root.getAttribute('data-theme')==='dark'?'dark':'light';
+const get=k=>storageGet(`phFuel_${k}_${mode()}`)||'';
+const set=(k,v)=>storageSet(`phFuel_${k}_${mode()}`,v);
+const okHex=v=>/^#[0-9a-f]{6}$/i.test(v);
+$('themeToggle').insertAdjacentHTML('beforebegin','<div class="themes"><label for="palette" style="margin:0">Theme</label><select id="palette"></select><input type="color" id="picker" aria-label="Pick a background color" title="Background color"><label for="headPick" style="margin:0">Headers</label><input type="color" id="headPick" title="Header color"><button type="button" class="btn-sec" id="themeReset">Reset</button></div>');
+const box=document.querySelector('.themes');box.style.marginLeft='auto';box.style.marginRight='.5rem';
+function apply(){
+ const m=mode(),dark=m==='dark',list=P[m],first=Object.keys(list)[0];
+ let pick=get('palette')||first;if(pick!=='custom'&&!list[pick])pick=first;
+ const custom=okHex(get('custom'))?get('custom'):(dark?'#1a2440':'#dbe4d5');
+ let base=custom;while(dark?lum(base)>.14:lum(base)<.8)base=mix(base,dark?0:255,.15);
+ const c=pick==='custom'?(dark?[base,mix(base,255,.08),mix(base,0,.15)]:[base,mix(base,255,.4),mix(base,255,.7)]):list[pick].slice(1);
+ const edge=dark?255:0;
+ ['--background','--surface','--input-bg','--field-bg','--border','--track'].forEach((n,i)=>root.style.setProperty(n,[...c,c[2],mix(c[0],edge,.16),mix(c[0],edge,.1)][i]));
+ let head=okHex(get('head'))?get('head'):(dark?'#60a5fa':'#1d4ed8'),shown=head;
+ while(dark?lum(shown)<.55:lum(shown)>.4)shown=mix(shown,edge,.15);
+ root.style.setProperty('--head',shown);
+ $('palette').innerHTML=Object.entries(list).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')+'<option value="custom">Custom color</option>';
+ $('palette').value=pick;$('picker').value=custom;$('headPick').value=head;
+}
+$('palette').addEventListener('change',e=>{set('palette',e.target.value);apply();});
+$('picker').addEventListener('input',e=>{set('custom',e.target.value);set('palette','custom');apply();});
+$('headPick').addEventListener('input',e=>{set('head',e.target.value);apply();});
+$('themeReset').addEventListener('click',()=>{['palette','custom','head'].forEach(k=>set(k,''));apply();});
+new MutationObserver(apply).observe(root,{attributes:true,attributeFilter:['data-theme']});
+apply();
+});
+</script>
 </body>
 </html>
