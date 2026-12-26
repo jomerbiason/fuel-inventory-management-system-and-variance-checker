@@ -429,3 +429,23 @@ tr[data-fuel] td{border-top:2px solid var(--edge);border-bottom:2px solid var(--
 tr[data-fuel] td:first-child{border-left:8px solid var(--edge)}tr[data-fuel] td:last-child{border-right:2px solid var(--edge)}
 input[data-fuel],select[data-fuel],textarea[data-fuel]{border:3px solid var(--edge)!important}
 .themes{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;font-size:.8rem}.themes select{width:auto;padding:.3rem .5rem;font-size:.85rem}.themes input[type=color]{width:44px;height:32px;padding:2px;cursor:pointer}.main h2,.top h1,.price-panel-title,.workflow-details summary{color:var(--head)!important}
+
+/* ---- UI polish ---- */
+.main{padding:1.5rem 2rem}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:var(--background);padding:.6rem 0;gap:.5rem;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.card,.price-panel{padding:1.5rem}
+.card h2{margin-bottom:1rem;font-size:1.1rem}
+.side nav button{border-radius:8px;padding:.7rem .75rem}
+.side nav button::before{display:inline-block;width:1.6rem}
+[data-v="dashboard"]::before{content:"📊"}[data-v="inventory"]::before{content:"🛢️"}[data-v="variance"]::before{content:"⚖️"}[data-v="reports"]::before{content:"📄"}[data-v="audit"]::before{content:"🕒"}[data-v="stations"]::before{content:"📍"}[data-v="glossary"]::before{content:"❓"}
+.kpi{box-shadow:0 6px 16px rgba(15,35,80,.18)}.kpi b{font-size:1.8rem;margin-top:.25rem}
+th{text-transform:uppercase;font-size:.72rem;letter-spacing:.04em}
+tbody tr:hover td{background:var(--input-bg)}
+.tank-card[data-fuel]{border-width:2px;border-top-width:8px}
+.tank-color-indicator{display:none}
+#v-variance .card{max-width:900px;margin-inline:auto;border-width:2px;border-top-width:8px}
+@media(min-width:760px){#trackerForm{display:grid;grid-template-columns:1fr 1fr;gap:0 1.25rem;align-items:start}#fuelBanner,#trackerForm>button{grid-column:1/-1}}
+@media(max-width:860px){.main{padding:1rem}.top{position:static}}
+[data-v="settings"]::before{content:"⚙️"}
+@media print{:root{--text:#000!important;--text-secondary:#333!important;--surface:#fff!important;--input-bg:#fff!important;--head:#000!important;--border:#999!important}}
+.page-hint[hidden]{display:none}

@@ -1,3 +1,5 @@
+// Fuel color coding: [border, fill, text on fill]. Change colors here.
+const FUEL_COLORS = { 'Diesel': ['#ca8a04','#facc15','#0f172a'], '91 RON': ['#15803d','#15803d','#fff'], '95 RON': ['#dc2626','#dc2626','#fff'], '97 RON': ['#1d4ed8','#1d4ed8','#fff'] };
         const DEFAULT_FUEL_DB = {
             "Diesel": { price: 56.74, currentStock: 28000, capacity: 40000, color: "var(--color-diesel)" },
             "91 RON": { price: 56.65, currentStock: 17500, capacity: 25000, color: "var(--color-91ron)" },
@@ -243,13 +245,14 @@
                 if (logs.some(l => l.date === date && l.product === product && (l.shift || 'Whole day') === document.getElementById('shift').value) && !confirm(`${product} already has an entry for ${date}. Add another (e.g. a second shift)?`)) return;
                 if (date < localDateISO() && !document.getElementById('srp').dataset.edited && !confirm(`Backdated entry: use the current SRP of ₱${unitPrice.toFixed(2)}?`)) return;
                 const recorded = openingFor(db, product);
+                if (Number(document.getElementById('water').value) > 0 && !document.getElementById('depth').value && !confirm('The water level will be recorded but NOT subtracted from the liters you typed. Continue?')) return;
                 const openingOverride = Math.abs(start - recorded) > 0.01;
                 if (openingOverride && !confirm(`Opening balance differs from the previous reading of ${volumeFmt.format(recorded)} L. Continue?`)) return;
                 // Round to 0.01 L first: floating-point noise (e.g. 0.1 + 0.2) must never trip a CRITICAL flag
                 const expectedBook = round2((start + delivery) - sales);
                 const varianceVol = round2(dip - expectedBook);
                 const variancePHP = round2(varianceVol * unitPrice);
-                const threshold = sales * CRITICAL_VARIANCE_PCT;
+                const threshold = Math.max(sales * CRITICAL_VARIANCE_PCT, Number(storageGet('phFuelTolerance')) || 0);
                 const isCritical = Math.abs(varianceVol) > threshold + 1e-9;
 
                 if (dip === 0 && expectedBook > 0 &&
@@ -280,7 +283,7 @@
                 resVarEl.textContent = `${varianceVol > 0 ? '+' : ''}${volumeFmt.format(varianceVol)} L`;
                 resCashEl.textContent = `${variancePHP >= 0 ? '₱' : '-₱'}${currencyFmt.format(Math.abs(variancePHP))}`;
                 document.getElementById('resStatus').innerHTML = isCritical
-                    ? `<span style="background:var(--danger); color:white; padding:4px 8px; border-radius:4px; font-weight:bold; display:inline-block; margin-top:2px;">Critical (&gt;0.5%)</span>`
+                    ? `<span style="background:var(--danger); color:white; padding:4px 8px; border-radius:4px; font-weight:bold; display:inline-block; margin-top:2px;">Critical</span>`
                     : `<span style="background:var(--success); color:white; padding:4px 8px; border-radius:4px; font-weight:bold; display:inline-block; margin-top:2px;">Normal Range</span>`;
                 resultBox.style.display = 'block';
 
@@ -668,7 +671,7 @@
             const radius = Number(document.getElementById('searchRadius').value);
             statusEl.textContent = '🔎 Searching nearby fuel stations…';
 
-            const query = `[out:json][timeout:25];(node["amenity"="fuel"](around:${radius},${lat},${lon});way["amenity"="fuel"](around:${radius},${lat},${lon}););out center tags;`;
+            const query = `[out:json][timeout:25];(nwr["amenity"="fuel"](around:${radius},${lat},${lon}););out center tags;`;
 
             try {
                 const data = await queryOverpass(query);
@@ -771,10 +774,16 @@
 
             locatorMapInstance = L.map('locatorMap').setView([lat, lon], 13);
             // OSM's tile policy asks clients to use the single tile.openstreetmap.org host (the {s} subdomains are deprecated)
-            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            if (location.protocol === 'file:') {
+                // A page opened from disk sends no Referer, so OSM would answer every tile with "Access blocked"
+                document.getElementById('locatorStatus').textContent += ' The map background needs the online (GitHub Pages) or localhost version.';
+            } else {
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                referrerPolicy: 'strict-origin-when-cross-origin', // OSM blocks tile requests without a Referer
                 attribution: '&copy; OpenStreetMap contributors',
                 maxZoom: 19
             }).addTo(locatorMapInstance);
+            }
 
             L.circleMarker([lat, lon], { radius: 8, color: '#1e40af', fillColor: '#1e40af', fillOpacity: 0.9 })
                 .addTo(locatorMapInstance)
@@ -798,7 +807,7 @@
 document.addEventListener('DOMContentLoaded',()=>{
 const $=id=>document.getElementById(id), q=s=>document.querySelector(s), n=v=>volumeFmt.format(v);
 const peso=v=>(v<0?'-₱':'₱')+currencyFmt.format(Math.abs(v));
-const views={dashboard:'FIMS operations dashboard',inventory:'Fuel inventory management',variance:'Variance checker',reports:'Reports',audit:'Audit trail',stations:'Nearby stations',glossary:'Glossary and help'};
+const views={dashboard:'FIMS operations dashboard',inventory:'Fuel inventory management',variance:'Variance checker',reports:'Reports',audit:'Audit trail',stations:'Nearby stations',glossary:'Glossary and help',settings:'Settings'};
 const box=q('.container'), form=$('trackerForm').closest('.card'), ledger=$('auditTable').closest('.card'),
  price=q('.price-panel'), locator=$('locateBtn').closest('.card'), tanks=$('imsMonitorRow'), foot=q('footer'), help=q('header details'), theme=$('themeToggle');
 const old=[...box.children];
@@ -842,6 +851,9 @@ $('clearData').addEventListener('click',()=>{if(count&&!loadLogs().length)record
 $('exportCSV').addEventListener('click',()=>{if(loadLogs().length)record('CSV exported',loadLogs().length+' entries')});
 function show(v){if(!views[v])v='dashboard';history.replaceState(null,'','#'+v);Object.keys(views).forEach(k=>$('v-'+k).hidden=k!==v);side.querySelectorAll('button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));$('vTitle').textContent=views[v];if(v==='stations'&&locatorMapInstance){locatorMapInstance.invalidateSize();if(locatorMarkers.length)locatorMapInstance.fitBounds(L.featureGroup(locatorMarkers).getBounds(),{padding:[30,30]});}}
 side.addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+$('v-settings').innerHTML='<form class="card" id="tolForm" style="max-width:520px"><h2>Variance tolerance</h2><div class="form-group"><label for="tol">Minimum tolerance (liters)</label><input type="number" id="tol" min="0" step="0.01" required><small class="hint">An entry is Critical when the variance is larger than both 0.5% of liters sold and this number. 0 means only the 0.5% rule applies. Saved entries keep their status. Ask your station for its policy.</small></div><button type="submit">Save setting</button></form>';
+$('tol').value=Number(storageGet('phFuelTolerance'))||0;
+$('tolForm').addEventListener('submit',e=>{e.preventDefault();const v=Number($('tol').value);if(!(v>=0))return;if(!storageSet('phFuelTolerance',String(v)))return warnStorageFailure();record('Tolerance changed',`${n(v)} L`);showToast('Setting saved.','success');});
 const first=location.hash.slice(1);draw();drawTrail();show(first);
 window.addEventListener('storage',()=>{refreshIMSDisplay();renderHistoricalLedger();if(['deliveries','sales'].every(i=>!parseQty($(i).value))&&!$('physicalDip').value)updateLivePriceLabel();else updateRateBadge();drawTrail();});
 // tank capacity
@@ -857,13 +869,14 @@ cap.addEventListener('submit',e=>{e.preventDefault();const db=loadDB(),all=[...c
 // backup and restore
 const act=ledger.querySelector('.actions');
 act.insertAdjacentHTML('beforeend','<button type="button" class="btn-sec" id="bk">Download backup</button><button type="button" class="btn-sec" id="rs">Restore backup</button><input type="file" id="rsFile" accept=".json" hidden>');
-$('bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({db:loadDB(),logs:loadLogs(),trail:trail(),charts:JSON.parse(storageGet('phFuelCharts')||'{}')})],{type:'application/json'}));a.download=`FIMS_backup_${localDateISO()}.json`;a.click();};
+$('bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({db:loadDB(),logs:loadLogs(),trail:trail(),charts:JSON.parse(storageGet('phFuelCharts')||'{}'),tolerance:storageGet('phFuelTolerance')||'0'})],{type:'application/json'}));a.download=`FIMS_backup_${localDateISO()}.json`;a.click();};
 $('rs').onclick=()=>$('rsFile').click();
 $('rsFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
- try{const d=JSON.parse(await f.text());if(!d.db||!Array.isArray(d.logs))throw 0;
+ try{const d=JSON.parse(await f.text());const num=v=>Number.isFinite(v)&&v>=0;
+  if(!d.db||!Array.isArray(d.logs)||!PRODUCT_KEYS.every(k=>d.db[k]&&d.db[k].price>0&&d.db[k].capacity>0&&num(d.db[k].currentStock))||!d.logs.every(l=>l&&typeof l.id==='string'&&typeof l.date==='string'&&typeof l.product==='string'&&[l.sales,l.varianceVol,l.variancePHP].every(Number.isFinite)))throw 0;
   if(!confirm('Replace all current data with this backup?'))return;
   const ok=storageSet('fuelTrackerLogs',JSON.stringify(d.logs))&&storageSet('phFuelDB',JSON.stringify(d.db))&&storageSet('phFuelTrail',JSON.stringify(d.trail||[]));
-  if(!ok)return warnStorageFailure();if(d.charts)storageSet('phFuelCharts',JSON.stringify(d.charts));location.reload();
+  if(!ok)return warnStorageFailure();if(d.tolerance!==undefined)storageSet('phFuelTolerance',String(Number(d.tolerance)||0));record('Backup restored',f.name);if(d.charts)storageSet('phFuelCharts',JSON.stringify(d.charts));location.reload();
  }catch(x){showToast('That file is not a valid FIMS backup.','error');}};
 });
 ;
@@ -872,6 +885,7 @@ const pages={dashboard:'A quick look at your tanks. The cards count tanks at 30%
 inventory:'Check stock and space left, update pump prices (usually Tuesdays, 6:00 AM) and set tank capacities.',
 variance:'Do this at the end of a shift or day. Enter the figures from top to bottom, then save.',
 reports:'Totals per product and every saved entry. Download a backup regularly: your data is kept only in this browser.',
+settings:'Change how FIMS flags variances.',
 audit:'Shows what was changed and when, such as entries, prices and capacities.',
 stations:'Choose brands and a radius, then allow location access. Needs an internet connection.'};
 Object.entries(pages).forEach(([k,t])=>{const e=document.createElement('p');e.className='page-hint';e.textContent=t;document.getElementById('v-'+k).prepend(e);});
@@ -890,7 +904,10 @@ function extra(){
  const logs=loadLogs(),from=$('from').value,to=$('to').value,prod=$('fp').value,rows=$('ledgerBody').rows;
  let count=0,sales=0,vol=0,php=0;
  logs.forEach((l,i)=>{const ok=(!from||l.date>=from)&&(!to||l.date<=to)&&(!prod||l.product===prod);if(rows[i])rows[i].hidden=!ok;if(ok){count++;sales+=l.sales;vol+=l.varianceVol;php+=l.variancePHP;}});
- $('shown').textContent=`Showing ${count} of ${logs.length} entries: sales ${f(sales)} L, variance ${f(vol)} L, value ${php<0?'-':''}₱${currencyFmt.format(Math.abs(php))}. The filters apply to the ledger only.`;
+ $('shown').textContent=`Showing ${count} of ${logs.length} entries: sales ${f(sales)} L, variance ${f(vol)} L, value ${php<0?'-':''}₱${currencyFmt.format(Math.abs(php))}. Totals and tables follow these filters.`;
+ const seen=logs.filter((l,i)=>!rows[i]?.hidden);renderSummaryStrip(seen);
+ const rb=$('repT').querySelector('tbody');
+ if(rb)[...rb.rows].forEach(r=>{const k=r.cells[0].textContent,p=seen.filter(l=>l.product===k),sum=x=>p.reduce((a,l)=>a+l[x],0),v=sum('variancePHP');r.hidden=!!prod&&k!==prod;[p.length,f(sum('sales')),f(sum('varianceVol')),(v<0?'-₱':'₱')+currencyFmt.format(Math.abs(v)),p.filter(l=>l.isCritical).length].forEach((x,i)=>r.cells[i+1].textContent=x);});
  const by={};logs.forEach(l=>by[l.date]=(by[l.date]||0)+l.varianceVol);
  const days=Object.keys(by).sort().slice(-7),max=Math.max(1,...days.map(d=>Math.abs(by[d])));
  $('trend').innerHTML=days.map(d=>`<div><span>${f(by[d])}</span><i style="height:${Math.abs(by[d])/max*75}%;background:${by[d]<0?'#dc2626':'#15803d'}"></i>${escapeHtml(d.slice(5))}</div>`).join('')||'<p>No entries yet.</p>';
@@ -961,13 +978,13 @@ load();convert();
 document.addEventListener('DOMContentLoaded',()=>{
 const sel=document.getElementById('fuelType'),form=document.getElementById('trackerForm'),card=form.closest('.card');
 form.insertAdjacentHTML('afterbegin','<div id="fuelBanner" aria-live="polite"></div>');
-const map={'Diesel':['#ca8a04','#facc15','#0f172a'],'91 RON':['#15803d','#15803d','#fff'],'95 RON':['#dc2626','#dc2626','#fff'],'97 RON':['#1d4ed8','#1d4ed8','#fff']};
+const map=FUEL_COLORS;
 function paint(){const c=map[sel.value];if(!c)return;['--fuel','--fuel-fill','--fuel-text'].forEach((v,i)=>card.style.setProperty(v,c[i]));document.getElementById('fuelBanner').textContent='You are entering: '+sel.value;}
 sel.addEventListener('change',paint);paint();
 });
 ;
 document.addEventListener('DOMContentLoaded',()=>{
-const C={'Diesel':'#ca8a04','91 RON':'#15803d','95 RON':'#dc2626','97 RON':'#1d4ed8'};
+const C=Object.fromEntries(Object.entries(FUEL_COLORS).map(([k,v])=>[k,v[0]]));
 const $=id=>document.getElementById(id);
 function mark(el,name){if(!el)return;if(C[name]){el.dataset.fuel=name;el.style.setProperty('--edge',C[name]);}else{delete el.dataset.fuel;}}
 function paint(){
@@ -1022,4 +1039,80 @@ document.addEventListener('DOMContentLoaded',()=>{
 const orig=refreshIMSDisplay;
 refreshIMSDisplay=()=>{orig();const db=loadDB();document.querySelectorAll('input[data-k]').forEach(i=>{if(i!==document.activeElement)i.value=volumeFmt.format(db[i.dataset.k].capacity);});};
 ['logDate','shift'].forEach(id=>document.getElementById(id).addEventListener('change',updateLivePriceLabel));
+});
+
+;
+/* Weekly price update, read from prices.json (edit that file every Tuesday) */
+document.addEventListener('DOMContentLoaded', () => {
+    const ids = { 'Diesel': 'cfgDiesel', '91 RON': 'cfg91', '95 RON': 'cfg95', '97 RON': 'cfg97' };
+    const form = document.getElementById('priceConfigForm');
+    const old = form.nextElementSibling;
+    const box = document.createElement('div');
+    box.className = 'ref-note';
+    box.innerHTML = '<strong>This week’s announced price change</strong><div id="wkBody">Loading…</div><button type="button" class="btn-sec" id="wkApply" disabled>Fill suggested SRP</button> <button type="button" class="btn-sec" id="wkRefresh">Check for update</button>';
+    form.after(box);
+    const wrap = document.createElement('details');
+    wrap.className = 'workflow-details';
+    wrap.innerHTML = '<summary>Old brand price snapshot (March 2026, out of date)</summary>';
+    old.before(wrap); wrap.append(old);
+    const $ = id => document.getElementById(id);
+    let data = null;
+    async function load() {
+        $('wkApply').disabled = true;
+        try {
+            const res = await fetch('prices.json', { cache: 'no-store' });
+            if (!res.ok) throw new Error();
+            const d = await res.json();
+            const valid = /^\d{4}-\d{2}-\d{2}$/.test(d.effective) && Object.keys(ids).every(k => Number.isFinite(d.change?.[k]) && d.range?.[k]?.every(Number.isFinite));
+            if (!valid) throw new Error();
+            data = d;
+            const age = Math.floor((new Date(localDateISO()) - new Date(d.effective)) / 86400000);
+            $('wkBody').innerHTML = `<p>Effective ${escapeHtml(d.effective)}${age >= 7 ? ' <strong class="text-danger">(may be outdated)</strong>' : ''}</p>`
+                + Object.keys(ids).map(k => `<div>${k}: ${d.change[k] < 0 ? '-' : '+'}₱${Math.abs(d.change[k]).toFixed(2)} (market range ₱${d.range[k][0].toFixed(2)} to ₱${d.range[k][1].toFixed(2)})</div>`).join('')
+                + `<p>${escapeHtml(d.note || '')}${/^https:\/\//.test(d.source) ? ` <a href="${escapeHtml(d.source)}" target="_blank" rel="noopener">Source</a>` : ''}</p>`;
+            $('wkApply').disabled = false;
+        } catch (e) {
+            data = null;
+            $('wkBody').textContent = 'Could not load prices.json. It needs the online (GitHub Pages) or localhost version. You can still type prices above.';
+        }
+    }
+    $('wkRefresh').addEventListener('click', load);
+    $('wkApply').addEventListener('click', () => {
+        const applied = storageGet('phFuelApplied') === data.effective;
+        if (!confirm(applied ? 'This change was already filled in and saved once. Applying it again would count it twice. Continue?'
+            : 'Add this change to your SAVED prices? Do this only if they are last week’s prices.')) return;
+        const db = loadDB();
+        Object.entries(ids).forEach(([k, id]) => { $(id).value = Math.max(0.01, db[k].price + data.change[k]).toFixed(2); });
+        form.dataset.pending = data.effective;
+        showToast('Suggested prices filled in. Edit if needed, then click Save prices.', 'info');
+    });
+    form.addEventListener('submit', () => { if (form.dataset.pending) { storageSet('phFuelApplied', form.dataset.pending); delete form.dataset.pending; } });
+    load();
+});
+;
+/* Theme controls live in Settings; remind the user to back up */
+document.addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const themes = document.querySelector('.themes'), toggle = $('themeToggle');
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.cssText = 'max-width:520px;margin-bottom:1rem';
+    card.innerHTML = '<h2>Theme</h2><p class="hint" style="margin-bottom:.75rem">Light and dark mode each keep their own colors.</p>';
+    card.append(toggle, themes);
+    themes.style.margin = '.75rem 0 0';
+    toggle.style.border = '1px solid var(--border)';
+    $('tolForm').before(card);
+
+    const note = document.createElement('p');
+    note.className = 'page-hint';
+    $('kpis').before(note);
+    function remind() {
+        const last = Number(storageGet('phFuelLastBackup'));
+        note.hidden = !loadLogs().length || Date.now() - last < 7 * 86400000;
+        note.textContent = last ? 'Your last backup is more than 7 days old. Download one in Reports.' : 'You have no backup yet. Download one in Reports.';
+    }
+    $('bk').addEventListener('click', () => { storageSet('phFuelLastBackup', String(Date.now())); remind(); });
+    const orig = renderHistoricalLedger;
+    renderHistoricalLedger = () => { orig(); remind(); };
+    remind();
 });

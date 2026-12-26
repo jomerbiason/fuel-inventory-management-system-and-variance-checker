@@ -136,6 +136,19 @@ This system uses browser `localStorage`. Your data is private and saved locally 
 * **Changed:** Code split into `index.html`, `styles.css` and `app.js`. Upload all three together.
 * **Fixed:** Capacity can no longer go below the calibration chart; damaged charts are ignored; another tab no longer erases a half-typed entry.
 
+* **Improved:** Two-column variance form, sidebar icons, sticky page header, cleaner cards and tables; fuel colors defined in one place.
+
+* **Fixed:** Map tiles showing "Access blocked": the app now sends the Referer that OpenStreetMap requires, and explains the limit when opened as a local file.
+
+* **Added:** Settings page with an editable minimum variance tolerance.
+* **Fixed:** Printing from dark mode, report totals ignoring filters, incomplete backup files being accepted, and unsubtracted water levels now ask for confirmation.
+
+* **Added:** Weekly price change and suggested SRP read from `prices.json` (update it each Tuesday; prices stay editable).
+* **Fixed:** Station search now includes all OpenStreetMap element types; backup restores are logged.
+
+* **Changed:** Theme controls moved to Settings.
+* **Added:** Backup reminder on the dashboard.
+
 ### Earlier (audit & fixes)
 
 * **Fixed:** Operations Date used the UTC day, so between 12:00 AM and 8:00 AM Philippine time (when Tuesday price updates are entered) it defaulted to *yesterday* and blocked picking today. Now uses the local date, also for the CSV filename.
