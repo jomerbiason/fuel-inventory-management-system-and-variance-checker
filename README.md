@@ -131,6 +131,11 @@ This system uses browser `localStorage`. Your data is private and saved locally 
 
 * **Added:** Theme choices and color pickers for both light and dark mode, plus a header color picker.
 
+* **Fixed:** Later shifts now set the tank stock; opening stock follows the chosen date and shift; capacity fields refresh after deleting data; clearer message when a calibration chart does not cover low readings.
+
+* **Changed:** Code split into `index.html`, `styles.css` and `app.js`. Upload all three together.
+* **Fixed:** Capacity can no longer go below the calibration chart; damaged charts are ignored; another tab no longer erases a half-typed entry.
+
 ### Earlier (audit & fixes)
 
 * **Fixed:** Operations Date used the UTC day, so between 12:00 AM and 8:00 AM Philippine time (when Tuesday price updates are entered) it defaulted to *yesterday* and blocked picking today. Now uses the local date, also for the CSV filename.
